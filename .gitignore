@@ -31,3 +31,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# canlı sepet istatistikleri (sunucuda oluşur, git'e girmemeli)
+/data/analytics/

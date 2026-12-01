@@ -2,6 +2,8 @@
 
 // Unified Analytics & Meta Pixel / CAPI Deduplication Data Layer
 
+import { liveTrack } from './liveClient';
+
 export interface TrackingUserData {
   email?: string;
   phone?: string;
@@ -45,6 +47,12 @@ export async function trackStorefrontEvent(
 
   const eventId = customEventId || generateEventId(eventName.toLowerCase());
   const currentUrl = window.location.href;
+
+  // 0. Canlı Sepet İstatistikleri (kendi sunucumuz, çok hafif)
+  if (eventName === 'ViewContent') {
+    const key = eventData.content_ids?.[0];
+    if (key) liveTrack({ t: 'view', k: String(key), n: eventData.content_name || '' });
+  }
 
   // 1. Push to Google Data Layer (GTM / GA4)
   window.dataLayer = window.dataLayer || [];

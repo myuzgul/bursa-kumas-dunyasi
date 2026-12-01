@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordSearch } from '@/lib/services/liveStats';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { dbRepo } from '@/lib/db/repo';
@@ -150,6 +151,8 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
         p.sku.toLowerCase().includes(searchQuery) ||
         (p.short_description && p.short_description.toLowerCase().includes(searchQuery))
     );
+    // Canlı istatistik: aranan kelime ve sonuç sayısı (yalnızca bellek, sunucuyu yormaz)
+    recordSearch(searchQuery, products.length);
   }
 
   // Handle Price Filter

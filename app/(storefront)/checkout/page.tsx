@@ -12,6 +12,7 @@ import {
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
 import { useCartQuote, fetchCartQuote } from '@/components/storefront/useCartQuote';
 import { OutletOfferCard, resetOutletSession, type OutletSelection } from '@/components/storefront/OutletOfferCard';
+import { liveTrack, getVisitorId } from '@/lib/analytics/liveClient';
 
 interface BankAccount {
   id: string;
@@ -75,6 +76,9 @@ export default function CheckoutPage() {
   const [copiedIban, setCopiedIban] = useState<string | null>(null);
 
   const [agreeTerms, setAgreeTerms] = useState(true);
+  // Sepet hatırlatma izni (varsayılan kapalı – yalnızca müşteri işaretlerse iletişim bilgisi saklanır)
+  const [reminderConsent, setReminderConsent] = useState(false);
+  const cityTouchedRef = React.useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderCompleted, setIsOrderCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -121,6 +125,29 @@ export default function CheckoutPage() {
   useEffect(() => {
     setCouponInput(couponCode);
   }, [couponCode]);
+
+  // Canlı sepet istatistiği: şehir (yalnızca müşteri değiştirdiyse) ve izinli iletişim bilgisi
+  useEffect(() => {
+    if (!cityTouchedRef.current || !city.trim()) return;
+    const t = setTimeout(() => liveTrack({ t: 'city', c: city.trim() }), 1500);
+    return () => clearTimeout(t);
+  }, [city]);
+
+  const consentInitRef = React.useRef(true);
+  useEffect(() => {
+    if (consentInitRef.current) {
+      consentInitRef.current = false;
+      if (!reminderConsent) return;
+    }
+    const t = setTimeout(() => {
+      liveTrack(
+        reminderConsent
+          ? { t: 'contact', consent: 1, em: email.trim(), ph: phone.trim(), nm: fullName.trim() }
+          : { t: 'contact', consent: 0 }
+      );
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [reminderConsent, email, phone, fullName]);
 
   // Kabul edilen outlet parçası bu arada satıldıysa siparişten çıkar ve müşteriyi bilgilendir
   useEffect(() => {
@@ -281,6 +308,7 @@ export default function CheckoutPage() {
           couponCode,
           paymentMethod: selectedPaymentMethod,
           outlet: outletSelection || undefined,
+          analyticsSid: getVisitorId() || undefined,
         }),
       });
 
@@ -507,7 +535,10 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={(e) => {
+                    cityTouchedRef.current = true;
+                    setCity(e.target.value);
+                  }}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
                 />
               </div>
@@ -1111,6 +1142,18 @@ export default function CheckoutPage() {
                     Mesafeli Satış Sözleşmesi
                   </Link>
                   &apos;ni ve Ön Bilgilendirme Koşullarını okudum, onaylıyorum.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer text-[11px] text-slate-600 leading-snug">
+                <input
+                  type="checkbox"
+                  checked={reminderConsent}
+                  onChange={(e) => setReminderConsent(e.target.checked)}
+                  className="mt-0.5 rounded text-blue-900"
+                />
+                <span>
+                  Siparişimi tamamlamazsam sepetimle ilgili bana e-posta / WhatsApp ile hatırlatma ve kampanya
+                  iletisi gönderilmesine izin veriyorum. (İsteğe bağlı, istediğim zaman iptal edebilirim.)
                 </span>
               </label>
             </div>

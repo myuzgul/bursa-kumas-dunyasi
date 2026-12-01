@@ -2,6 +2,7 @@ import { dbRepo } from '../db/repo';
 import { computePromotions, recordPromotionUsage, releasePromotionUsage } from './promotions';
 import { computeOrderTotals } from './cartQuote';
 import { resolveAcceptedOutlet, buildOutletOrderLine, commitOutletSale, releaseOutletSale } from './outlet';
+import { onOrderCreated } from './liveStats';
 import { sendEmailNotification, sendSmsNotification } from './notifications';
 import { createYurticiShipment } from './shipping';
 import { createParkBulutInvoice } from './invoice';
@@ -38,6 +39,8 @@ export interface CreateOrderParams {
   promoUserId?: string | null;
   /** Ödeme sayfasında kabul edilen outlet fırsatı */
   outlet?: { reservationId?: string; sessionId?: string } | null;
+  /** Canlı sepet istatistiği ziyaretçi kimliği (sepeti "sipariş verildi" işaretlemek için) */
+  analyticsSid?: string | null;
 }
 
 function checkoutError(message: string, code: string): Error {
@@ -330,6 +333,9 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
 
   // Save DB
   dbRepo.write(db);
+
+  // Canlı sepet istatistiği: bu ziyaretçinin sepetini "sipariş verildi" olarak işaretle (yalnızca bellek)
+  onOrderCreated(newOrder, params.analyticsSid);
 
   // Send notifications
   sendEmailNotification({
