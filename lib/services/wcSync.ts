@@ -4,7 +4,10 @@ export interface SyncOptions {
   syncCategories?: boolean;
   syncProducts?: boolean;
   syncOrders?: boolean;
+  /** 0 = tüm siparişler */
   orderLimit?: number;
+  /** Canlıda yayında olmayan (silinmiş / taslak) ürünleri yeni sitede pasife al */
+  deactivateMissing?: boolean;
   ck?: string;
   cs?: string;
   url?: string;
@@ -182,8 +185,11 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       let discountPrice = (salePrice > 0 && salePrice < basePrice) ? salePrice : (rawPrice > 0 && rawPrice < basePrice ? rawPrice : null);
       if (basePrice <= 0 && rawPrice > 0) basePrice = rawPrice;
 
-      const images = (p.images || []).map((img: any) => img.src);
-      const mainImageUrl = images[0] || existing?.main_image_url || '/placeholder.jpg';
+      const wcImages = (p.images || []).map((img: any) => img.src);
+      // Panelden yeni sunucuya yüklenmiş görseller korunur
+      const hasLocalImages = typeof existing?.main_image_url === 'string' && existing.main_image_url.startsWith('/uploads/');
+      const images = hasLocalImages ? (existing.images || [existing.main_image_url]) : wcImages;
+      const mainImageUrl = hasLocalImages ? existing.main_image_url : (wcImages[0] || existing?.main_image_url || '/placeholder.jpg');
 
       const isVariable = p.type === 'variable' && Array.isArray(p.variations) && p.variations.length > 0;
       if (isVariable) {
@@ -238,6 +244,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         has_variants: isVariable ? 1 : 0,
         main_image_url: mainImageUrl,
         images: images.length > 0 ? images : [mainImageUrl],
+        wc_synced_at: new Date().toISOString(),
         badge_ids: existing?.badge_ids || (p.featured ? ['badge-cok-satan'] : []),
         is_active: 1,
         is_archived: 0,
@@ -260,6 +267,26 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       }
     }
 
+    // Canlı sitede artık yayında olmayan ürünleri pasife al (yerel olarak eklenen ürünlere dokunulmaz)
+    if (options.deactivateMissing !== false) {
+      const liveIds = new Set(allWcProducts.map((p: any) => `prod-${p.id}`));
+      const linked = Array.from(prodMap.values()).filter((p: any) => p.wc_id);
+      // Güvenlik: API eksik yanıt verdiyse toplu pasifleştirme yapma
+      if (allWcProducts.length >= Math.max(10, Math.floor(linked.length * 0.5))) {
+        let deactivated = 0;
+        for (const p of linked) {
+          if (!liveIds.has(p.id) && p.is_active === 1) {
+            p.is_active = 0;
+            p.wc_unpublished_at = new Date().toISOString();
+            deactivated++;
+          }
+        }
+        if (deactivated > 0) log(`${deactivated} ürün canlı sitede yayında olmadığı için pasife alındı.`);
+      } else {
+        log('Uyarı: Canlı siteden beklenenden az ürün geldi; pasife alma işlemi güvenlik için atlandı.');
+      }
+    }
+
     // Persist all products immediately before variations so data is 100% safe
     db.products = Array.from(prodMap.values());
     productsCount = allWcProducts.length;
@@ -274,6 +301,11 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
           try {
             const { data: variationsData } = await fetchWc(`products/${vp.id}/variations?per_page=100`, options);
             if (Array.isArray(variationsData)) {
+              // Canlıda silinmiş varyasyonları pasife al
+              const liveVarIds = new Set(variationsData.map((v: any) => `var-${vp.id}-${v.id}`));
+              for (const ev of Array.from(varMap.values())) {
+                if (ev.product_id === `prod-${vp.id}` && ev.wc_id && !liveVarIds.has(ev.id)) ev.is_active = 0;
+              }
               for (const v of variationsData) {
                 const varId = `var-${vp.id}-${v.id}`;
                 const varPrice = Number(v.regular_price || v.price || vp.regular_price || vp.price || 0);
@@ -318,8 +350,8 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
 
   // 3. SİPARİŞLER
   if (options.syncOrders !== false) {
-    const limit = options.orderLimit || 100;
-    log(`Siparişler çekiliyor (Son ${limit} sipariş)...`);
+    const limit = options.orderLimit === 0 ? 100000 : options.orderLimit || 100;
+    log(options.orderLimit === 0 ? 'Tüm siparişler çekiliyor...' : `Siparişler çekiliyor (Son ${limit} sipariş)...`);
 
     let page = 1;
     let fetchedCount = 0;
@@ -330,7 +362,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       const { data, totalPages } = await fetchWc(`orders?per_page=${perPage}&page=${page}`, options);
 
       if (Array.isArray(data) && data.length > 0) {
-        allWcOrders.push(...data);
+        allWcOrders.push(...data.filter((o: any) => o.status !== 'checkout-draft' && o.status !== 'trash'));
         fetchedCount += data.length;
       }
 
@@ -338,6 +370,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         break;
       } else {
         page++;
+        if (page % 5 === 0) log(`Sipariş sayfası ${page} / ${totalPages} çekiliyor...`);
       }
     }
 
@@ -355,13 +388,19 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       const orderId = `ord-wc-${o.id}`;
       const customerFullName = [o.billing?.first_name, o.billing?.last_name].filter(Boolean).join(' ') || 'Müşteri';
 
+      const existingOrder = orderMap.get(orderId);
       let localStatus = 'Siparis_Alindi';
       if (o.status === 'completed') {
         localStatus = 'Kargoya_Verildi';
       } else if (o.status === 'processing') {
-        localStatus = 'Kesimde';
-      } else if (o.status === 'cancelled') {
+        localStatus = 'Hazirlaniyor';
+      } else if (o.status === 'cancelled' || o.status === 'failed' || o.status === 'refunded') {
         localStatus = 'Iptal_Edildi';
+      }
+      // Yeni panelde ileri bir aşamaya taşınmış siparişin durumu geri alınmaz
+      const LOCAL_ONLY = ['Cikti_Alindi', 'Teslim_Edildi'];
+      if (existingOrder && LOCAL_ONLY.includes(existingOrder.status) && localStatus !== 'Iptal_Edildi') {
+        localStatus = existingOrder.status;
       }
 
       const orderObj = {
@@ -405,14 +444,17 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         tax_total: Number(o.total_tax || 0),
         grand_total: Number(o.total || 0),
         status: localStatus,
-        payment_status: ['completed', 'processing'].includes(o.status) ? 'paid' : 'pending',
+        payment_status: o.status === 'refunded' ? 'refunded' : ['completed', 'processing'].includes(o.status) ? 'paid' : 'pending',
+        wc_status: o.status,
         payment_method: o.payment_method || 'paytr',
         order_notes: o.customer_note || '',
-        carrier_name: 'DHL Kargo (MNG Kargo)',
-        tracking_number: '',
-        tracking_url: '',
-        invoice_status: 'pending',
-        invoice_number: '',
+        // Yeni panelde girilmiş kargo / fatura bilgileri korunur
+        carrier_name: existingOrder?.carrier_name || 'DHL Kargo (MNG Kargo)',
+        tracking_number: existingOrder?.tracking_number || '',
+        tracking_url: existingOrder?.tracking_url || '',
+        invoice_status: existingOrder?.invoice_status || 'pending',
+        invoice_number: existingOrder?.invoice_number || '',
+        admin_notes: existingOrder?.admin_notes,
         created_at: o.date_created || new Date().toISOString(),
         updated_at: o.date_modified || new Date().toISOString(),
         wc_id: o.id,
@@ -421,6 +463,10 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       orderMap.set(orderId, orderObj);
 
       if (Array.isArray(o.line_items)) {
+        // Siparişin eski kalemlerini temizle (canlıda düzenlenmiş olabilir)
+        for (const [k, v] of Array.from(itemMap.entries())) {
+          if (v.order_id === orderId) itemMap.delete(k);
+        }
         for (const it of o.line_items) {
           const itemId = `item-wc-${it.id}`;
           const prodId = `prod-${it.product_id}`;

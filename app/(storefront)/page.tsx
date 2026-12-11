@@ -5,6 +5,8 @@ import { ProductCard } from '@/components/storefront/ProductCard';
 import { HomepageShowcase } from '@/components/storefront/HomepageShowcase';
 import { CategoryShowcaseGrid } from '@/components/storefront/CategoryShowcaseGrid';
 import { getShowcaseData } from '@/lib/services/showcaseSettings';
+import { HomepageSections } from '@/components/storefront/HomepageSections';
+import { resolveSectionsForHome } from '@/lib/services/homepageSections';
 import { 
   ArrowRight, ShieldCheck, Award, Sparkles, CheckCircle2, 
   Truck, Star, BookOpen, Layers, Scissors, HeartHandshake
@@ -16,6 +18,25 @@ export const revalidate = 60; // ISR cache revalidation
 export default function HomePage() {
   const db = dbRepo.read();
   const showcaseData = getShowcaseData();
+  // Vitrinin altındaki ürün bölümleri (ürün kartı için gereken alanlar seçilir, sayfa hafif kalır)
+  const productSections = resolveSectionsForHome(db).map((sec) => ({
+    ...sec,
+    products: sec.products.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      sku: p.sku,
+      base_price: p.base_price,
+      discount_price: p.discount_price,
+      main_image_url: p.main_image_url,
+      is_meter_sale: p.is_meter_sale,
+      stock_meter: p.stock_meter,
+      is_bestseller: p.is_bestseller,
+      is_new: p.is_new,
+      category_name: p.category_name,
+      badge_ids: p.badge_ids,
+    })),
+  }));
   const banners = db.homepage_banners?.filter((b: any) => b.is_active === 1) || [];
   const showcaseCategories = (db.categories?.filter((c: any) => c.is_active === 1 && c.is_featured_home === 1) || [])
     .sort((a: any, b: any) => (a.display_order || 0) - (b.display_order || 0));
@@ -91,6 +112,9 @@ export default function HomePage() {
         categories={showcaseData.categories}
         settings={showcaseData.settings}
       />
+
+      {/* 4. ANASAYFA ÜRÜN BÖLÜMLERİ (En Yeniler, kategori şeritleri vb.) */}
+      <HomepageSections sections={productSections} />
 
 
 

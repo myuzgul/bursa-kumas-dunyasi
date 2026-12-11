@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, CheckCircle2, AlertCircle, ShoppingBag, Package, Layers, ShieldCheck, Terminal } from 'lucide-react';
 
 export default function WooCommerceSyncPage() {
   const [syncCategories, setSyncCategories] = useState(true);
   const [syncProducts, setSyncProducts] = useState(true);
   const [syncOrders, setSyncOrders] = useState(true);
-  const [orderLimit, setOrderLimit] = useState(100);
+  const [orderLimit, setOrderLimit] = useState(0);
+  const [deactivateMissing, setDeactivateMissing] = useState(true);
+  const [importHomepage, setImportHomepage] = useState(true);
+  const [replaceShowcase, setReplaceShowcase] = useState(true);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [apiUrl, setApiUrl] = useState('https://bursakumasdunyasi.com');
   const [consumerKey, setConsumerKey] = useState('ck_6dc86fd48c4761862bd63b1f438cb0738993069c');
   const [consumerSecret, setConsumerSecret] = useState('cs_33987a75b760a1664214914a07f6b1f491ee1a41');
@@ -18,13 +22,67 @@ export default function WooCommerceSyncPage() {
   const [summary, setSummary] = useState<any | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const stopPolling = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
+  };
+
+  // Aktarım arka planda çalışır; ilerleme 3 sn'de bir sorgulanır
+  const pollJob = (jobId?: string) => {
+    stopPolling();
+    const tick = async () => {
+      try {
+        const res = await fetch(`/api/admin/woocommerce-sync${jobId ? `?job=${jobId}` : ''}`, { cache: 'no-store' });
+        const data = await res.json();
+        const job = data.job;
+        if (!job) {
+          stopPolling();
+          setIsLoading(false);
+          return;
+        }
+        setSyncLogs(job.logs || []);
+        if (job.status === 'done') {
+          stopPolling();
+          setIsLoading(false);
+          setSummary(job.result);
+          setStatusMessage('Aktarım başarıyla tamamlandı!');
+        } else if (job.status === 'error') {
+          stopPolling();
+          setIsLoading(false);
+          setErrorMessage(job.error || 'Aktarım başarısız oldu.');
+          setStatusMessage(null);
+        }
+      } catch {
+        // ağ hatası: bir sonraki turda tekrar dene
+      }
+    };
+    tick();
+    pollRef.current = setInterval(tick, 3000);
+  };
+
+  // Sayfa açıldığında hâlâ süren bir aktarım varsa takibe devam et
+  useEffect(() => {
+    fetch('/api/admin/woocommerce-sync', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.job && data.job.status === 'running') {
+          setIsLoading(true);
+          setStatusMessage('Süren bir aktarım var, ilerleme gösteriliyor...');
+          pollJob(data.job.id);
+        }
+      })
+      .catch(() => {});
+    return stopPolling;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleStartSync = async () => {
-    if (!confirm('WooCommerce uzerinden guncel veriler cekilerek sistem guncellenecektir. Onayliyor musunuz?')) return;
+    if (!confirm('Canlı siteden en güncel veriler çekilerek sistem güncellenecektir. Onaylıyor musunuz?')) return;
 
     setIsLoading(true);
     setErrorMessage(null);
-    setStatusMessage('WooCommerce API baglantisi kuruluyor ve veriler cekiliyor... Lutfen bekleyiniz.');
-    setSyncLogs(['[' + new Date().toLocaleTimeString('tr-TR') + '] Senkronizasyon baslatildi...']);
+    setStatusMessage('Aktarım başlatıldı. Sayfadan ayrılsanız bile arka planda devam eder.');
+    setSyncLogs(['[' + new Date().toLocaleTimeString('tr-TR') + '] Aktarım başlatılıyor...']);
     setSummary(null);
 
     try {
@@ -39,22 +97,21 @@ export default function WooCommerceSyncPage() {
           syncProducts,
           syncOrders,
           orderLimit: Number(orderLimit),
+          deactivateMissing,
+          importHomepage,
+          replaceShowcase,
         }),
       });
 
       const data = await res.json();
-
+      if (res.status === 401) throw new Error('Oturumunuz kapanmış. Lütfen tekrar giriş yapın.');
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Senkronizasyon sirasinda bir sorun olustu.');
+        throw new Error(data.error || 'Aktarım başlatılamadı.');
       }
-
-      setSummary(data.result);
-      if (Array.isArray(data.logs)) setSyncLogs(data.logs);
-      setStatusMessage('Senkronizasyon basariyla tamamlandi!');
+      pollJob(data.job?.id);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Senkronizasyon basarisiz oldu.');
+      setErrorMessage(err.message || 'Aktarım başarısız oldu.');
       setStatusMessage(null);
-    } finally {
       setIsLoading(false);
     }
   };
@@ -193,13 +250,57 @@ export default function WooCommerceSyncPage() {
                   onChange={(e) => setOrderLimit(Number(e.target.value))}
                   className="w-full border border-slate-200 rounded-lg p-2 bg-slate-50 text-slate-800 text-xs focus:ring-purple-500"
                 >
+                  <option value={0}>Tüm Siparişler (taşıma için önerilen)</option>
                   <option value={50}>Son 50 Siparis</option>
-                  <option value={100}>Son 100 Siparis (Onerilen)</option>
+                  <option value={100}>Son 100 Siparis</option>
                   <option value={250}>Son 250 Siparis</option>
                   <option value={500}>Son 500 Siparis</option>
                 </select>
               </div>
             )}
+
+            <div className="pt-3 border-t border-slate-100 text-xs space-y-3">
+              {syncProducts && (
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={deactivateMissing}
+                    onChange={(e) => setDeactivateMissing(e.target.checked)}
+                    className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 w-4 h-4 mt-0.5"
+                  />
+                  <span className="text-slate-700 font-medium">
+                    Canlıda artık yayında olmayan ürünleri pasife al
+                    <span className="block text-[10px] text-slate-500 font-normal">Panelden elle eklenen ürünlere dokunulmaz.</span>
+                  </span>
+                </label>
+              )}
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={importHomepage}
+                  onChange={(e) => setImportHomepage(e.target.checked)}
+                  className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 w-4 h-4 mt-0.5"
+                />
+                <span className="text-slate-700 font-medium">
+                  Anasayfadaki ürün dizilimini de aynen al
+                  <span className="block text-[10px] text-slate-500 font-normal">Sizin İçin Seçtiklerimiz, En Yeniler, Krep Kumaşlar… bölümleri ve sıraları.</span>
+                </span>
+              </label>
+              {importHomepage && (
+                <label className="flex items-start gap-2.5 cursor-pointer select-none pl-6">
+                  <input
+                    type="checkbox"
+                    checked={replaceShowcase}
+                    onChange={(e) => setReplaceShowcase(e.target.checked)}
+                    className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 w-4 h-4 mt-0.5"
+                  />
+                  <span className="text-slate-700 font-medium">
+                    İlk bölüm üstteki vitrinin yerine geçsin
+                    <span className="block text-[10px] text-slate-500 font-normal">Vitrindeki diğer ürünler vitrinden çıkarılır.</span>
+                  </span>
+                </label>
+              )}
+            </div>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">

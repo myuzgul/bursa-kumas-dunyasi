@@ -1,35 +1,39 @@
 import { NextResponse } from 'next/server';
-import { runWooCommerceSync } from '@/lib/services/wcSync';
+import { requireAdmin } from '@/lib/auth/adminGuard';
+import { startSyncJob, getJob, getRunningJob } from '@/lib/services/syncJobs';
 
-export const maxDuration = 300;
+export const dynamic = 'force-dynamic';
 
+/** Aktarımı arka planda başlatır ve iş numarasını döner. */
 export async function POST(req: Request) {
+  const guard = await requireAdmin(req);
+  if (guard.response) return guard.response;
   try {
     const body = await req.json().catch(() => ({}));
-    const logs: string[] = [];
-
-    const result = await runWooCommerceSync({
+    const orderLimit = body.orderLimit === 0 || body.orderLimit === '0' ? 0 : Number(body.orderLimit) || 100;
+    const job = startSyncJob({
       syncCategories: body.syncCategories ?? true,
       syncProducts: body.syncProducts ?? true,
       syncOrders: body.syncOrders ?? true,
-      orderLimit: body.orderLimit ? Number(body.orderLimit) : 100,
+      orderLimit,
+      deactivateMissing: body.deactivateMissing ?? true,
+      importHomepage: !!body.importHomepage,
+      replaceShowcase: body.replaceShowcase ?? true,
       ck: body.ck,
       cs: body.cs,
       url: body.url,
-    }, (msg: string) => {
-      logs.push(`[${new Date().toLocaleTimeString('tr-TR')}] ${msg}`);
     });
-
-    return NextResponse.json({
-      success: true,
-      result,
-      logs,
-    });
+    return NextResponse.json({ success: true, job });
   } catch (error: any) {
-    console.error('WooCommerce sync error:', error);
-    return NextResponse.json({
-      success: false,
-      error: error.message || 'Senkronizasyon sırasında hata oluştu.'
-    }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message || 'Aktarım başlatılamadı.' }, { status: 500 });
   }
+}
+
+/** İlerleme sorgusu: ?job=<id> (boşsa çalışan iş) */
+export async function GET(req: Request) {
+  const guard = await requireAdmin(req);
+  if (guard.response) return guard.response;
+  const id = new URL(req.url).searchParams.get('job');
+  const job = id ? getJob(id) : getRunningJob();
+  return NextResponse.json({ success: true, job }, { headers: { 'Cache-Control': 'no-store' } });
 }

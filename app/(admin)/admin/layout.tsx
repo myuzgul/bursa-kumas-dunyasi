@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { 
   LayoutDashboard, ShoppingCart, Package, BarChart3, 
   Percent, Sliders, FileText, Bell, ExternalLink, ShieldAlert, Users, Layers, Award, MessageSquare, Truck, CreditCard, Sparkles, Receipt, RefreshCw,
-  Ticket, Gift, Scissors, Activity
+  Ticket, Gift, Scissors, Activity, LayoutList
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 
@@ -50,6 +50,15 @@ export default function AdminLayout({
             >
               <Sparkles className="w-4 h-4 text-amber-400" />
               <span>Ana Sayfa Vitrini</span>
+            </Link>
+
+            {/* A - Anasayfa Ürün Bölümleri */}
+            <Link
+              href="/admin/anasayfa-bolumleri"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
+            >
+              <LayoutList className="w-4 h-4 text-sky-400" />
+              <span>Anasayfa Bölümleri</span>
             </Link>
 
             {/* C - Canlı Sepet İstatistikleri */}
