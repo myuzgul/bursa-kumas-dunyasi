@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
         payment_status: o.payment_status || 'Paid',
         order_status: o.status || 'Siparis_Alindi',
         tracking_number: o.tracking_number || shipLog?.tracking_number || null,
-        carrier: o.carrier || shipLog?.carrier || 'DHL Kargo (MNG Kargo)',
+        carrier: o.carrier_name || o.carrier || shipLog?.carrier || '',
+        tracking_url: o.tracking_url || null,
         items_count: items.length,
         items_summary: items.map((it: any) => ({
           name: it.product_name || it.name,

@@ -4,6 +4,7 @@ import { logAuditAction } from '@/lib/services/auditLogger';
 import { isCancelledOrderStatus } from '@/lib/services/orderWorkflow';
 import { releasePromotionUsage } from '@/lib/services/promotions';
 import { releaseOutletSale } from '@/lib/services/outlet';
+import { buildProductLookup, enrichOrderItem } from '@/lib/services/orderItemView';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -17,7 +18,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     return NextResponse.json({ message: 'Sipariş bulunamadı.' }, { status: 404 });
   }
 
-  const items = db.order_items?.filter((i: any) => String(i.order_id) === String(order.id) || String(i.order_id) === String(order.order_number)) || [];
+  const lookup = buildProductLookup(db);
+  const items = (db.order_items?.filter((i: any) => String(i.order_id) === String(order.id) || String(i.order_id) === String(order.order_number)) || [])
+    .map((i: any) => enrichOrderItem(i, lookup));
   const history = db.order_status_history?.filter((h: any) => String(h.order_id) === String(order.id) || String(h.order_id) === String(order.order_number)) || [];
 
   return NextResponse.json(

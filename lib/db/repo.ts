@@ -317,27 +317,107 @@ function getDbPath(): string {
   return DB_FILE;
 }
 
+/**
+ * Okuma önbelleği
+ * Veritabanı tek bir büyük JSON dosyası (on binlerce sipariş). Her istekte dosyayı baştan
+ * okuyup JSON.parse etmek yönetim panelini yavaşlatıyordu. Dosya değişmedikçe son okunan veri
+ * ikili (v8) kopya olarak bellekte tutulur ve her okumada bundan TAZE bir kopya üretilir
+ * (JSON.parse'tan ~4 kat hızlı). Her çağıran kendi kopyasını aldığı için eski davranış aynen korunur.
+ */
+type DbCache = { mtimeMs: number; size: number; buf: any };
+const g = globalThis as any;
+
+function cacheGet(): DbCache | null {
+  return g.__bkdDbCache || null;
+}
+function cacheSet(c: DbCache | null) {
+  g.__bkdDbCache = c;
+}
+
+function v8mod(): any {
+  try {
+    // eslint-disable-next-line no-eval
+    const req = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : eval('require');
+    return req('v8');
+  } catch {
+    return null;
+  }
+}
+declare const __non_webpack_require__: any;
+
 export function readDb(): DatabaseData {
   const file = getDbPath();
+  const v8 = v8mod();
+  let st: any = null;
   try {
-    const raw = fs.readFileSync(file, 'utf8');
-    return JSON.parse(raw);
+    st = fs.statSync(file);
+  } catch {
+    st = null;
+  }
+
+  const cached = cacheGet();
+  if (v8 && st && cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    try {
+      return v8.deserialize(cached.buf);
+    } catch {
+      cacheSet(null);
+    }
+  }
+
+  let raw = '';
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+    const data = JSON.parse(raw);
+    if (v8 && st) {
+      try {
+        cacheSet({ mtimeMs: st.mtimeMs, size: st.size, buf: v8.serialize(data) });
+      } catch {
+        cacheSet(null);
+      }
+    }
+    return data;
   } catch (err) {
-    return initialData;
+    // Dosya okunamadı/bozuk: boş veriyle devam edip canlı verinin üzerine yazılmasını önle
+    if (cached && v8) {
+      try {
+        console.error('[db] veritabanı okunamadı, son sağlam kopya kullanılıyor:', err);
+        return v8.deserialize(cached.buf);
+      } catch {
+        // devam
+      }
+    }
+    if (!raw || !raw.trim()) return JSON.parse(JSON.stringify(initialData));
+    throw new Error('Veritabanı dosyası okunamadı (bozuk olabilir). Yedekten geri yükleyin.');
   }
 }
 
 export function writeDb(data: DatabaseData): void {
   const file = getDbPath();
+  const tmp = `${file}.${process.pid}.tmp`;
+  const write = () => {
+    // Girintisiz yazım: dosya ~%30 küçük, yazma/okuma daha hızlı.
+    // Önce geçici dosyaya yazılıp sonra yer değiştirilir; yazma sırasında kesinti olsa bile
+    // ana dosya yarım kalmaz.
+    fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
+    fs.renameSync(tmp, file);
+  };
   try {
-    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
+    write();
   } catch (err) {
     // Retry once
     try {
-      fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
+      write();
     } catch (e) {
       console.error('Failed to write database file:', e);
+      return;
     }
+  }
+  const v8 = v8mod();
+  try {
+    const st = fs.statSync(file);
+    cacheSet(v8 ? { mtimeMs: st.mtimeMs, size: st.size, buf: v8.serialize(data) } : null);
+  } catch {
+    cacheSet(null);
   }
 }
 

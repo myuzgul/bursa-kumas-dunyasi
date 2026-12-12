@@ -146,7 +146,7 @@ export default function HomePage() {
                 <Truck className="w-6 h-6" />
               </div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Aynı Gün DHL Kargo (MNG Kargo) Sevk
+                Aynı Gün Kargoya Teslim (MNG / PTT)
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
                 Hafta içi 14:00&apos;e kadar verilen siparişler aynı gün kesilip özel ambalajında kargoya teslim edilir. Anlık SMS ve e-posta ile takip edilir.

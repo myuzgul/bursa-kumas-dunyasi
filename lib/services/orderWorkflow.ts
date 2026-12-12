@@ -5,7 +5,7 @@ import { resolveAcceptedOutlet, buildOutletOrderLine, commitOutletSale, releaseO
 import { onOrderCreated } from './liveStats';
 import { getCostMap } from './productCosts';
 import { sendEmailNotification, sendSmsNotification } from './notifications';
-import { createYurticiShipment } from './shipping';
+import { getPublicCarriers, codTypeFor } from './navlungo';
 import { createParkBulutInvoice } from './invoice';
 
 export interface CheckoutCustomerData {
@@ -22,6 +22,12 @@ export interface CheckoutCustomerData {
   taxNumber?: string;
   taxOffice?: string;
   orderNotes?: string;
+  /** Fatura adresi teslimat adresinden farklıysa */
+  billingDifferent?: boolean;
+  billingFullName?: string;
+  billingCity?: string;
+  billingDistrict?: string;
+  billingAddressLine?: string;
 }
 
 export interface CheckoutItem {
@@ -42,6 +48,8 @@ export interface CreateOrderParams {
   outlet?: { reservationId?: string; sessionId?: string } | null;
   /** Canlı sepet istatistiği ziyaretçi kimliği (sepeti "sipariş verildi" işaretlemek için) */
   analyticsSid?: string | null;
+  /** Müşterinin seçtiği kargo firması (Navlungo ayarlarındaki anahtar: mng, ptt ...) */
+  shippingCarrier?: string;
 }
 
 function checkoutError(message: string, code: string): Error {
@@ -204,6 +212,23 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
 
   const finalDiscountTotal = promotions.totalDiscount;
   const paymentMethod = params.paymentMethod || 'paytr';
+
+  // Kargo firması seçimi (Navlungo ayarlarındaki aktif firmalardan)
+  const carrierOptions = getPublicCarriers(db);
+  let selectedCarrier: any = null;
+  if (carrierOptions.enabled) {
+    const wanted = String(params.shippingCarrier || carrierOptions.default_carrier);
+    selectedCarrier = carrierOptions.carriers.find((c) => c.key === wanted) || null;
+    if (!selectedCarrier) {
+      throw checkoutError('Lütfen geçerli bir kargo firması seçin.', 'CARRIER_INVALID');
+    }
+    if (codTypeFor(paymentMethod) && !selectedCarrier.cod) {
+      throw checkoutError(
+        `${selectedCarrier.label} kapıda ödemeli gönderim yapmıyor. Lütfen başka bir ödeme yöntemi veya kargo firması seçin.`,
+        'CARRIER_NO_COD'
+      );
+    }
+  }
   const totals = computeOrderTotals({
     subtotal: calculatedSubtotal,
     totalDiscount: finalDiscountTotal,
@@ -242,7 +267,17 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     customer_email: params.customer.email,
     customer_phone: params.customer.phone,
     shipping_address: addressSnapshot,
-    billing_address: addressSnapshot,
+    billing_address: params.customer.billingDifferent
+      ? {
+          ...addressSnapshot,
+          fullName: params.customer.billingFullName || addressSnapshot.fullName,
+          city: params.customer.billingCity || addressSnapshot.city,
+          district: params.customer.billingDistrict || addressSnapshot.district,
+          addressLine: params.customer.billingAddressLine || addressSnapshot.addressLine,
+          postalCode: '',
+        }
+      : addressSnapshot,
+    billing_different: params.customer.billingDifferent ? 1 : 0,
     subtotal: calculatedSubtotal,
     discount_total: finalDiscountTotal,
     payment_discount: paymentDiscount,
@@ -263,7 +298,8 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     payment_status: paymentMethod === 'paytr' ? 'paid' : 'pending',
     payment_method: paymentMethod,
     order_notes: params.customer.orderNotes || '',
-    carrier_name: 'DHL Kargo (MNG Kargo)',
+    carrier_name: selectedCarrier ? selectedCarrier.label : '',
+    shipping_carrier_key: selectedCarrier ? selectedCarrier.key : null,
     tracking_number: '',
     tracking_url: '',
     invoice_status: 'pending',
@@ -373,26 +409,12 @@ export async function updateOrderStatus(orderId: string, newStatus: string, admi
     releaseOutletSale(db, order);
   }
 
-  // If status changed to Kargoya_Verildi, create shipping record if not exists
-  if (newStatus === 'Kargoya_Verildi' && !order.tracking_number) {
-    const shipment = await createYurticiShipment({
-      orderNumber: order.order_number,
-      recipientName: order.customer_name,
-      recipientPhone: order.customer_phone,
-      recipientAddress: typeof order.shipping_address === 'string' ? order.shipping_address : order.shipping_address.addressLine,
-      city: typeof order.shipping_address === 'object' ? order.shipping_address.city : 'Bursa',
-      district: typeof order.shipping_address === 'object' ? order.shipping_address.district : '',
-      itemCount: 1,
-      totalMeters: 5,
-    });
-    order.tracking_number = shipment.trackingNumber;
-    order.tracking_url = shipment.trackingUrl;
-    order.carrier_name = shipment.carrier;
-
-    // Send SMS
+  // Kargoya verildi: kargo kaydı Navlungo üzerinden açılır (sipariş detayı > Navlungo ile Kargo Oluştur).
+  // Takip bilgisi varsa müşteriye SMS gönderilir.
+  if (newStatus === 'Kargoya_Verildi' && oldStatus !== 'Kargoya_Verildi' && order.tracking_number) {
     sendSmsNotification({
       phoneNumber: order.customer_phone,
-      messageContent: `Bursa Kumaş Dünyası: #${order.order_number} nolu kumaş siparişiniz DHL Kargo (MNG Kargo) (${shipment.trackingNumber}) ile sevk edilmiştir.`,
+      messageContent: `Bursa Kumaş Dünyası: #${order.order_number} nolu kumaş siparişiniz ${order.carrier_name || 'kargo'} ile sevk edilmiştir. Takip: ${order.tracking_url || order.tracking_number}`,
     });
   }
 

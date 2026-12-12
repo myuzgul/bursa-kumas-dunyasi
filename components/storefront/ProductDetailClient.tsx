@@ -514,7 +514,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
           <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-600">
             <div className="flex items-center gap-1.5">
               <Truck className="w-4 h-4 text-blue-600" />
-              <span>Aynı Gün DHL Kargo (MNG Kargo)</span>
+              <span>Aynı Gün Kargo (MNG / PTT)</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Scissors className="w-4 h-4 text-blue-600" />

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { dbRepo } from '@/lib/db/repo';
 import { requireAdmin } from '@/lib/auth/adminGuard';
+import { buildProductLookup, enrichOrderItem } from '@/lib/services/orderItemView';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,7 +50,9 @@ function getIndex(): Index {
     .sort((a, b) => b.t - a.t || String(b.o.order_number).localeCompare(String(a.o.order_number), 'tr', { numeric: true }))
     .map((x) => x.o);
   const itemsByOrder = new Map<string, any[]>();
-  for (const it of db.order_items || []) {
+  const lookup = buildProductLookup(db);
+  for (const raw of db.order_items || []) {
+    const it = enrichOrderItem(raw, lookup);
     const arr = itemsByOrder.get(it.order_id);
     if (arr) arr.push(it);
     else itemsByOrder.set(it.order_id, [it]);

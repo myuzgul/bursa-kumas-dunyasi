@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 import { 
   Printer, Trash2, Eye, Scissors, Package, CheckCircle2, 
   Clock, Phone, Search, X, RefreshCw, AlertTriangle, Receipt, FileText, Send
@@ -507,7 +508,7 @@ export default function AdminOrdersManagementPage() {
                       {/* 5. Ödeme Yöntemi */}
                       <td className="p-3.5">
                         <div className="text-xs font-semibold text-slate-800">
-                          {order.payment_method === 'paytr' ? 'PayTR / Kredi Kartı' : 'Havale / EFT'}
+                          {getPaymentMethodLabel(order.payment_method)}
                         </div>
                         <div className="text-[11px] font-bold flex items-center gap-1 mt-0.5">
                           {isPaid ? (
@@ -715,7 +716,7 @@ export default function AdminOrdersManagementPage() {
                 className="w-full p-2.5 text-left rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 flex items-center gap-2"
               >
                 <Package className="w-4 h-4 text-blue-600" />
-                <span>Kargoya Verildi (DHL Kargo - MNG Kargo)</span>
+                <span>Kargoya Verildi</span>
               </button>
 
               <button
@@ -863,6 +864,7 @@ export default function AdminOrdersManagementPage() {
                     <div key={it.id} className="py-2.5 flex items-center gap-3">
                       <img
                         src={it.product_image}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
                         alt={it.product_name}
                         className="w-12 h-12 rounded-lg object-cover border"
                       />

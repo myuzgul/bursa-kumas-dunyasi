@@ -42,8 +42,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         items,
         status_history: statusHistory,
         shipping: shippingLog || {
-          carrier: order.carrier || 'DHL Kargo (MNG Kargo)',
-          tracking_number: order.tracking_number,
+          carrier: order.carrier_name || order.carrier || '',
+          tracking_number: order.carrier_tracking_code || order.tracking_number,
+          tracking_url: order.tracking_url || null,
         },
         payment: payment || {
           provider: 'PayTR 256-Bit SSL',

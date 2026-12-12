@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Printer, ArrowLeft, Scissors, CheckCircle2, Truck } from 'lucide-react';
 import { formatCurrency } from '@/lib/services/meterEngine';
-import { DHLPrintLabel } from '@/components/admin/DHLPrintLabel';
+import { ShipmentInfoBox } from '@/components/admin/ShipmentInfoBox';
 import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 
 function BulkPrintContent() {
@@ -94,7 +94,7 @@ function BulkPrintContent() {
           className="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-2"
         >
           <Printer className="w-4 h-4" />
-          <span>Tümünü Yazdır (A4 Çıktı + DHL Etiketi)</span>
+          <span>Tümünü Yazdır (A4 Çıktı)</span>
         </button>
       </div>
 
@@ -154,7 +154,7 @@ function BulkPrintContent() {
 
                 {/* Right Side: Integrated DHL Kargo Label (Single printout) */}
                 <div className="flex-shrink-0 w-full sm:w-auto">
-                  <DHLPrintLabel
+                  <ShipmentInfoBox
                     order={order}
                     shippingAddress={shippingAddress}
                     totalMeters={totalMeters}
@@ -222,6 +222,7 @@ function BulkPrintContent() {
                         <td className="p-1.5 text-center">
                           <img
                             src={item.product_image}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
                             alt={item.product_name}
                             className="w-10 h-10 object-cover rounded border border-slate-300 mx-auto"
                           />
@@ -271,7 +272,7 @@ function BulkPrintContent() {
                     </div>
                   )}
                   <div className="flex justify-between text-slate-600 text-[11px]">
-                    <span>Kargo (DHL):</span>
+                    <span>Kargo{order.carrier_name ? ` (${order.carrier_name})` : ''}:</span>
                     <span>{order.shipping_total === 0 ? 'ÜCRETSİZ' : formatCurrency(order.shipping_total)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600 text-[11px]">
@@ -294,8 +295,8 @@ function BulkPrintContent() {
                 </div>
 
                 <div className="border border-dashed border-slate-300 p-2.5 rounded-xl space-y-2">
-                  <div className="font-bold text-slate-700 text-[11px]">Paketleme & DHL Kargo Teslim</div>
-                  <div className="text-[10px] text-slate-400">DHL Kargo kuryesine sağlam teslim edildi.</div>
+                  <div className="font-bold text-slate-700 text-[11px]">Paketleme & Kargo Teslim</div>
+                  <div className="text-[10px] text-slate-400">Kargo firmasına sağlam teslim edildi.</div>
                   <div className="h-4" />
                 </div>
               </div>

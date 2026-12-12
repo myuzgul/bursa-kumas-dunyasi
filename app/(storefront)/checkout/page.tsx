@@ -57,18 +57,27 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { items, subtotal, couponCode, setCouponCode, clearCart } = useCart();
 
-  const [fullName, setFullName] = useState('Ahmet Yılmaz');
-  const [email, setEmail] = useState('ahmet.yilmaz@example.com');
-  const [phone, setPhone] = useState('0532 111 22 33');
-  const [city, setCity] = useState('Bursa');
-  const [district, setDistrict] = useState('Nilüfer');
-  const [addressLine, setAddressLine] = useState('İhsaniye Mah. Barbaros Cad. No:14 D:6');
-  const [postalCode, setPostalCode] = useState('16130');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [addressLine, setAddressLine] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [isCorporate, setIsCorporate] = useState(false);
   const [companyName, setCompanyName] = useState('');
   const [taxNumber, setTaxNumber] = useState('');
   const [taxOffice, setTaxOffice] = useState('');
-  const [orderNotes, setOrderNotes] = useState('Lütfen kumaşı tek parça halinde kesiniz.');
+  const [orderNotes, setOrderNotes] = useState('');
+  // Fatura adresi teslimat adresinden farklıysa
+  const [billingDifferent, setBillingDifferent] = useState(false);
+  const [billingFullName, setBillingFullName] = useState('');
+  const [billingCity, setBillingCity] = useState('');
+  const [billingDistrict, setBillingDistrict] = useState('');
+  const [billingAddressLine, setBillingAddressLine] = useState('');
+  // Kargo firması seçimi (Navlungo)
+  const [carrierOptions, setCarrierOptions] = useState<{ enabled: boolean; default_carrier: string; carriers: Array<{ key: string; label: string; cod: number }> } | null>(null);
+  const [shippingCarrier, setShippingCarrier] = useState('');
 
   // Payment settings and selection
   const [paymentSettings, setPaymentSettings] = useState<PublicPaymentSettings | null>(null);
@@ -197,9 +206,24 @@ export default function CheckoutPage() {
         if (data && data.settings) {
           setShippingSettings(data.settings);
         }
+        if (data && data.carriers) {
+          setCarrierOptions(data.carriers);
+          setShippingCarrier((prev) => prev || data.carriers.default_carrier || '');
+        }
       })
       .catch(() => {});
   }, []);
+
+  // Seçilen kargo firması kapıda ödeme yapmıyorsa kapıda ödeme seçimini kaldır
+  useEffect(() => {
+    if (!carrierOptions?.enabled) return;
+    const c = carrierOptions.carriers.find((x) => x.key === shippingCarrier);
+    if (!c || c.cod === 1) return;
+    if (selectedPaymentMethod === 'cash_on_delivery' || selectedPaymentMethod === 'card_on_delivery') {
+      if (paymentSettings?.paytr?.is_active) setSelectedPaymentMethod('paytr');
+      else if (paymentSettings?.bank_transfer?.is_active) setSelectedPaymentMethod('bank_transfer');
+    }
+  }, [carrierOptions, shippingCarrier, selectedPaymentMethod, paymentSettings]);
 
   // Track Meta Pixel / CAPI InitiateCheckout event
   useEffect(() => {
@@ -296,10 +320,16 @@ export default function CheckoutPage() {
             postalCode,
             isCorporate,
             companyName: isCorporate ? companyName : undefined,
-            taxNumber: taxNumber || undefined,
+            taxNumber: isCorporate ? taxNumber || undefined : undefined,
             taxOffice: isCorporate ? taxOffice : undefined,
             orderNotes,
+            billingDifferent,
+            billingFullName: billingDifferent ? billingFullName : undefined,
+            billingCity: billingDifferent ? billingCity : undefined,
+            billingDistrict: billingDifferent ? billingDistrict : undefined,
+            billingAddressLine: billingDifferent ? billingAddressLine : undefined,
           },
+          shippingCarrier: shippingCarrier || undefined,
           items: items.map((i) => ({
             productId: i.productId,
             variantId: i.variantId,
@@ -435,8 +465,14 @@ export default function CheckoutPage() {
 
   const isPaytrActive = paymentSettings?.paytr?.is_active === 1;
   const isBankActive = paymentSettings?.bank_transfer?.is_active === 1;
-  const isCodActive = paymentSettings?.cash_on_delivery?.is_active === 1;
-  const isCardCodActive = paymentSettings?.card_on_delivery?.is_active === 1;
+  const selectedCarrierObj = carrierOptions?.enabled
+    ? carrierOptions.carriers.find((c) => c.key === shippingCarrier) || null
+    : null;
+  // Seçilen kargo firması kapıda ödeme yapmıyorsa kapıda ödeme seçenekleri gizlenir
+  const carrierAllowsCod = !carrierOptions?.enabled || !selectedCarrierObj || selectedCarrierObj.cod === 1;
+  const codConfigured = paymentSettings?.cash_on_delivery?.is_active === 1 || paymentSettings?.card_on_delivery?.is_active === 1;
+  const isCodActive = paymentSettings?.cash_on_delivery?.is_active === 1 && carrierAllowsCod;
+  const isCardCodActive = paymentSettings?.card_on_delivery?.is_active === 1 && carrierAllowsCod;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
@@ -582,114 +618,164 @@ export default function CheckoutPage() {
                 />
               </div>
             </div>
-          </div>
 
-          {/* 3. Fatura Seçimi */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-blue-900 text-white text-xs flex items-center justify-center">
-                  3
-                </span>
-                <span>Fatura Türü</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                  <input
-                    type="radio"
-                    name="corp"
-                    checked={!isCorporate}
-                    onChange={() => setIsCorporate(false)}
-                  />
-                  <span>Bireysel</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                  <input
-                    type="radio"
-                    name="corp"
-                    checked={isCorporate}
-                    onChange={() => setIsCorporate(true)}
-                  />
-                  <span>Kurumsal</span>
-                </label>
-              </div>
-            </h2>
-
-            {!isCorporate ? (
-              <div className="pt-2 text-xs">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  T.C. Kimlik Numarası (İsteğe Bağlı)
-                </label>
-                <input
-                  type="text"
-                  maxLength={11}
-                  placeholder="TCKN giriniz veya boş bırakınız (Varsayılan: E-Arşiv)"
-                  value={taxNumber}
-                  onChange={(e) => setTaxNumber(e.target.value.replace(/\D/g, ''))}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
-                />
-                <span className="text-[10px] text-slate-500 mt-1 block">
-                  Bireysel E-Arşiv faturanız T.C. Maliye Bakanlığı standartlarında düzenlenir ve e-posta adresinize gönderilir.
-                </span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Firma Resmi Unvanı *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Örn: ABC Tekstil Sanayi ve Ticaret Ltd. Şti."
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Vergi Kimlik Numarası (VKN) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={10}
-                    placeholder="10 Haneli Vergi No"
-                    value={taxNumber}
-                    onChange={(e) => setTaxNumber(e.target.value.replace(/\D/g, ''))}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 font-mono focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Vergi Dairesi *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Örn: Osmangazi V.D."
-                    value={taxOffice}
-                    onChange={(e) => setTaxOffice(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none"
-                  />
+            {/* Kargo firması seçimi */}
+            {carrierOptions?.enabled && carrierOptions.carriers.length > 0 && (
+              <div className="pt-4 border-t border-slate-100 space-y-2">
+                <div className="text-xs font-bold text-slate-900">Kargo Firması *</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {carrierOptions.carriers.map((c) => (
+                    <label
+                      key={c.key}
+                      className={`p-3 rounded-xl border-2 cursor-pointer transition flex items-center gap-2.5 ${
+                        shippingCarrier === c.key ? 'border-blue-900 bg-blue-50/60' : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="shippingCarrier"
+                        checked={shippingCarrier === c.key}
+                        onChange={() => setShippingCarrier(c.key)}
+                      />
+                      <Truck className="w-4 h-4 text-blue-900" />
+                      <span className="text-xs font-bold text-slate-900">{c.label}</span>
+                      {!c.cod && codConfigured && (
+                        <span className="ml-auto text-[10px] text-slate-500">Kapıda ödeme yok</span>
+                      )}
+                    </label>
+                  ))}
                 </div>
               </div>
             )}
+
+            {/* Fatura bilgileri */}
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isCorporate}
+                  onChange={(e) => setIsCorporate(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300"
+                />
+                <span className="text-xs font-bold text-slate-900">Kurumsal fatura istiyorum</span>
+              </label>
+
+              {isCorporate && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Firma Unvanı *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Örn: ABC Tekstil San. ve Tic. Ltd. Şti."
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Vergi Numarası *</label>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="10 haneli vergi no"
+                      value={taxNumber}
+                      onChange={(e) => setTaxNumber(e.target.value.replace(/\D/g, ''))}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Vergi Dairesi *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Örn: Osmangazi"
+                      value={taxOffice}
+                      onChange={(e) => setTaxOffice(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={billingDifferent}
+                  onChange={(e) => setBillingDifferent(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300"
+                />
+                <span className="text-xs text-slate-800">Fatura adresim teslimat adresinden farklı</span>
+              </label>
+
+              {billingDifferent && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
+                  {!isCorporate && (
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Fatura Adına (Ad Soyad) *</label>
+                      <input
+                        type="text"
+                        required
+                        value={billingFullName}
+                        onChange={(e) => setBillingFullName(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">İl *</label>
+                    <input
+                      type="text"
+                      required
+                      value={billingCity}
+                      onChange={(e) => setBillingCity(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">İlçe *</label>
+                    <input
+                      type="text"
+                      required
+                      value={billingDistrict}
+                      onChange={(e) => setBillingDistrict(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Fatura Adresi *</label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={billingAddressLine}
+                      onChange={(e) => setBillingAddressLine(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* 4. Ödeme Yöntemi Seçimi */}
+          {/* 3. Ödeme Yöntemi Seçimi */}
           <div className="bg-white p-6 rounded-2xl border border-blue-200 shadow-sm space-y-4">
             <h2 className="text-sm font-bold text-slate-900 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-blue-900 text-white text-xs flex items-center justify-center">
-                  4
+                  3
                 </span>
                 <span>Ödeme Yöntemini Seçiniz</span>
               </div>
               <ShieldCheck className="w-5 h-5 text-emerald-600" />
             </h2>
 
+            {codConfigured && !carrierAllowsCod && selectedCarrierObj && (
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {selectedCarrierObj.label} ile kapıda ödeme yapılamıyor. Kapıda ödemek isterseniz yukarıdan başka bir kargo firması seçin.
+              </p>
+            )}
             {/* Payment Selector Options */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Option 1: PayTR Kredi Kartı */}
@@ -1099,7 +1185,7 @@ export default function CheckoutPage() {
               )}
 
               <div className="flex justify-between text-slate-600">
-                <span>{shippingSettings?.carrier_name || 'DHL Kargo (MNG Kargo)'}</span>
+                <span>{selectedCarrierObj ? `Kargo (${selectedCarrierObj.label})` : 'Kargo'}</span>
                 <span>
                   {shippingFee === 0 ? (
                     <span className="text-emerald-600 font-bold">ÜCRETSİZ</span>

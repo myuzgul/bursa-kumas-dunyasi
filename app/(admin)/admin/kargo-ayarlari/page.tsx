@@ -259,126 +259,18 @@ export default function AdminShippingSettingsPage() {
                 />
               </div>
 
-              {/* DHL Kargo (DHL eCommerce) API Entegrasyonu Kartı */}
-              <div className="pt-4 border-t border-slate-200 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-[#FFCC00] text-[#D40511] font-black px-2 py-0.5 rounded text-xs border border-[#D40511]/30">
-                      DHL
-                    </span>
-                    <h3 className="font-bold text-slate-900 text-sm">
-                      DHL Kargo (eCommerce Turkey) Entegrasyonu
-                    </h3>
-                  </div>
-
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={dhlActive === 1}
-                      onChange={(e) => setDhlActive(e.target.checked ? 1 : 0)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
+              {/* Kargo entegrasyonu: Navlungo */}
+              <a
+                href="/admin/navlungo"
+                className="block p-4 rounded-2xl border border-blue-200 bg-blue-50/60 hover:bg-blue-50 transition"
+              >
+                <div className="text-xs font-black text-blue-950 flex items-center gap-1.5">
+                  <Truck className="w-4 h-4" /> Kargo entegrasyonu: Navlungo
                 </div>
-
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Canlıya geçtiğinizde DHL / MNG API bilgilerinizi buraya girdiğinizde sipariş çıktılarında sağ üstte otomatik DHL barkod etiketi oluşturulur.
+                <p className="text-[11px] text-blue-900/80 mt-1">
+                  Kargo kesimi, etiket yazdırma ve müşteriye sunulan kargo firmaları (PTT / MNG) Navlungo ayarlarından yönetilir. Ayarlara gitmek için tıklayın →
                 </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Çalışma Modu
-                    </label>
-                    <select
-                      value={dhlTestMode}
-                      onChange={(e) => setDhlTestMode(Number(e.target.value))}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
-                    >
-                      <option value={0}>🟢 Canlı (Production) Modu</option>
-                      <option value={1}>🧪 Test (Sandbox) Modu</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      DHL Cari / Müşteri Kodu (Account No)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Örn: 10489201"
-                      value={dhlCustomerCode}
-                      onChange={(e) => setDhlCustomerCode(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      DHL API Key / Client ID
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="DHL API Kullanıcı Adı / Client Key"
-                      value={dhlApiKey}
-                      onChange={(e) => setDhlApiKey(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      DHL API Secret / Parola
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="••••••••••••"
-                      value={dhlApiSecret}
-                      onChange={(e) => setDhlApiSecret(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Gönderici Şube Kodu
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Örn: BURSA_YILDIRIM"
-                      value={dhlBranchCode}
-                      onChange={(e) => setDhlBranchCode(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Gönderici Firma Adı
-                    </label>
-                    <input
-                      type="text"
-                      value={dhlSenderName}
-                      onChange={(e) => setDhlSenderName(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="autoLabel"
-                    checked={dhlAutoLabel === 1}
-                    onChange={(e) => setDhlAutoLabel(e.target.checked ? 1 : 0)}
-                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                  />
-                  <label htmlFor="autoLabel" className="text-xs text-slate-700 font-semibold cursor-pointer">
-                    Sipariş yazdırıldığında otomatik DHL kargo takip barkodu oluştur
-                  </label>
-                </div>
-              </div>
+              </a>
 
               {/* Save Button */}
               <div className="pt-4">

@@ -265,10 +265,10 @@ export default function CustomerOrdersPage() {
                   <div className="p-3 bg-blue-50/70 rounded-2xl border border-blue-100 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 text-blue-950 font-bold">
                       <Truck className="w-4 h-4 text-blue-700" />
-                      <span>{order.carrier || 'DHL Kargo (MNG Kargo)'} Takip No: <strong>{order.tracking_number}</strong></span>
+                      <span>{order.carrier || 'Kargo'} Takip No: <strong>{order.tracking_number}</strong></span>
                     </div>
                     <a
-                      href={`https://www.mngkargo.com.tr/gonderitakip?takipNo=${encodeURIComponent(order.tracking_number)}`}
+                      href={order.tracking_url || '/siparis-takip'}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11px] font-bold text-blue-700 hover:underline inline-flex items-center gap-1"

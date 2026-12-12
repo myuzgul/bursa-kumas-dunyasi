@@ -100,7 +100,7 @@ export function getDHLTrackingTimeline(orderOrStatus: any) {
       key: 'Kargoya_Verildi',
       stepNumber: 3,
       label: 'Kargoya Verildi',
-      desc: 'Paketiniz DHL Kargo güvencesiyle kuryeye teslim edildi.',
+      desc: 'Paketiniz kargo firmasına teslim edildi.',
       isCompleted: activeIndex >= 2,
       isCurrent: activeIndex === 2,
     },

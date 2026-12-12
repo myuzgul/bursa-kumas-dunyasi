@@ -450,7 +450,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         payment_method: o.payment_method || 'paytr',
         order_notes: o.customer_note || '',
         // Yeni panelde girilmiş kargo / fatura bilgileri korunur
-        carrier_name: existingOrder?.carrier_name || 'DHL Kargo (MNG Kargo)',
+        carrier_name: existingOrder?.carrier_name || '',
         tracking_number: existingOrder?.tracking_number || '',
         tracking_url: existingOrder?.tracking_url || '',
         invoice_status: existingOrder?.invoice_status || 'pending',

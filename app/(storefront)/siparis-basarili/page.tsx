@@ -51,7 +51,7 @@ export default function OrderSuccessPage({ searchParams }: OrderSuccessPageProps
           Kumaş Siparişiniz Başarıyla Oluşturuldu!
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto">
-          Sipariş detaylarınız ve faturanız e-posta adresinize iletilmiştir. Kumaşınız kesim masasına alınmış olup en kısa sürede DHL Kargo (MNG Kargo)&apos;ya teslim edilecektir.
+          Sipariş detaylarınız ve faturanız e-posta adresinize iletilmiştir. Kumaşınız kesim masasına alınmış olup en kısa sürede kargoya teslim edilecektir.
         </p>
       </div>
 
@@ -71,7 +71,7 @@ export default function OrderSuccessPage({ searchParams }: OrderSuccessPageProps
 
         <div className="flex items-center gap-3 text-xs text-slate-600">
           <Truck className="w-5 h-5 text-blue-600 flex-shrink-0" />
-          <span>Kargo Firması: <strong>DHL Kargo (MNG Kargo)</strong> (Takip no SMS ile gönderilecektir)</span>
+          <span>Kargo takip numaranız SMS ile gönderilecektir.</span>
         </div>
 
         <div className="flex items-center gap-3 text-xs text-slate-600">

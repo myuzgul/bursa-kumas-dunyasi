@@ -132,7 +132,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200">
-            <div className="text-xs text-purple-800 font-semibold">DHL (MNG) Kargoda</div>
+            <div className="text-xs text-purple-800 font-semibold">Kargoda</div>
             <div className="text-xl font-black text-purple-950 mt-0.5">{stats.shippedOrdersCount}</div>
           </div>
 

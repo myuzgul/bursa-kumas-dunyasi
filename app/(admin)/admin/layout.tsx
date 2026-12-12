@@ -97,6 +97,15 @@ export default function AdminLayout({
               <span>Görselleri WebP'ye Çevir</span>
             </Link>
 
+            {/* N - Navlungo Kargo */}
+            <Link
+              href="/admin/navlungo"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
+            >
+              <Truck className="w-4 h-4 text-orange-400" />
+              <span>Navlungo Kargo</span>
+            </Link>
+
             {/* K - Kargo & Teslimat Ayarları */}
             <Link
               href="/admin/kargo-ayarlari"
@@ -297,7 +306,7 @@ export default function AdminLayout({
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Sistem Aktif (PayTR / DHL (MNG) / Park Bulut)</span>
+              <span>Sistem Aktif (PayTR / Navlungo / Park Bulut)</span>
             </div>
           </div>
         </header>

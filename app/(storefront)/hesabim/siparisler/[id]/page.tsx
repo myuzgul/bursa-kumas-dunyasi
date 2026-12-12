@@ -139,7 +139,7 @@ export default function OrderDetailPage() {
   const timelineSteps = [
     { step: 1, title: 'Siparişiniz Alındı', desc: 'Ödeme onaylandı & sipariş sisteme düştü', icon: Package },
     { step: 2, title: 'Siparişiniz Kesimde', desc: 'Sipariş fişiniz yazdırıldı, kumaşınız kesiliyor', icon: Scissors },
-    { step: 3, title: 'Kargoya Verildi', desc: 'Paketiniz DHL Kargo güvencesiyle yola çıktı', icon: Truck },
+    { step: 3, title: 'Kargoya Verildi', desc: 'Paketiniz kargo firmasına teslim edildi', icon: Truck },
   ];
 
   return (
@@ -270,22 +270,20 @@ export default function OrderDetailPage() {
           </div>
         )}
 
-        {/* DHL / MNG Kargo Direct Tracking Box */}
+        {/* Kargo Takip Kutusu */}
         {(order.shipping?.tracking_number || order.tracking_number) && (
           <div className="p-4 bg-blue-50 rounded-2xl border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div className="space-y-0.5">
               <p className="font-black text-blue-950 flex items-center gap-1.5">
                 <Truck className="w-4 h-4 text-blue-700" />
-                {order.shipping?.carrier || 'DHL Kargo (MNG Kargo)'} Takip Bilgisi
+                {order.shipping?.carrier || 'Kargo'} Takip Bilgisi
               </p>
               <p className="text-slate-600">
                 Takip No: <strong className="text-slate-900">{order.shipping?.tracking_number || order.tracking_number}</strong>
               </p>
             </div>
             <a
-              href={`https://www.mngkargo.com.tr/gonderitakip?takipNo=${encodeURIComponent(
-                order.shipping?.tracking_number || order.tracking_number
-              )}`}
+              href={order.shipping?.tracking_url || order.tracking_url || '/siparis-takip'}
               target="_blank"
               rel="noopener noreferrer"
               className="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-xl shadow-xs transition inline-flex items-center gap-1.5"

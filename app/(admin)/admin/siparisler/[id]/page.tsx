@@ -9,7 +9,8 @@ import {
   Receipt, Building2, User, FileText, Send, Check, Trash2
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/services/meterEngine';
-import { DHLPrintLabel } from '@/components/admin/DHLPrintLabel';
+import { ShipmentInfoBox } from '@/components/admin/ShipmentInfoBox';
+import { NavlungoShipmentPanel } from '@/components/admin/NavlungoShipmentPanel';
 import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 
 export default function AdminOrderDetailPage() {
@@ -210,6 +211,9 @@ export default function AdminOrderDetailPage() {
         </div>
       </div>
 
+      {/* KARGO: Navlungo gönderi oluşturma / etiket / takip */}
+      <NavlungoShipmentPanel orderId={order.id} paymentMethod={order.payment_method} onChange={fetchOrder} />
+
       {/* 2. ORDER STATUS CHANGER (Hidden in print) */}
       <div className="no-print bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
         <h3 className="font-bold text-xs text-slate-900 uppercase tracking-wider">
@@ -229,7 +233,7 @@ export default function AdminOrderDetailPage() {
               <option value="Siparis_Alindi">Sipariş Alındı</option>
               <option value="Hazirlaniyor">Hazırlanıyor / Kesimde</option>
               <option value="Cikti_Alindi">Çıktı Alındı (Fatura Oluştur)</option>
-              <option value="Kargoya_Verildi">Kargoya Verildi (DHL Kargo / MNG Kargo Takip No & SMS)</option>
+              <option value="Kargoya_Verildi">Kargoya Verildi (takip no varsa müşteriye SMS)</option>
               <option value="Teslim_Edildi">Teslim Edildi</option>
               <option value="Iptal_Edildi">İptal Edildi</option>
             </select>
@@ -425,9 +429,9 @@ export default function AdminOrderDetailPage() {
                 </div>
               </div>
 
-              {/* Right Side: Integrated DHL Kargo Label (Single printout) */}
+              {/* Sağ üst: kargo bilgisi (Navlungo) */}
               <div className="flex-shrink-0 w-full sm:w-auto">
-                <DHLPrintLabel
+                <ShipmentInfoBox
                   order={order}
                   shippingAddress={shippingAddress}
                   totalMeters={totalMeters}
@@ -509,6 +513,7 @@ export default function AdminOrderDetailPage() {
                   <td className="p-2 text-center">
                     <img
                       src={item.product_image}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
                       alt={item.product_name}
                       className="w-12 h-12 object-cover rounded border border-slate-300 mx-auto"
                     />
@@ -588,7 +593,7 @@ export default function AdminOrderDetailPage() {
               </div>
             )}
             <div className="flex justify-between text-slate-600">
-              <span>Kargo (DHL / MNG):</span>
+              <span>Kargo{order.carrier_name ? ` (${order.carrier_name})` : ''}:</span>
               <span>{order.shipping_total === 0 ? 'ÜCRETSİZ' : formatCurrency(order.shipping_total)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
@@ -612,7 +617,7 @@ export default function AdminOrderDetailPage() {
 
             <div className="border border-dashed border-slate-300 p-4 rounded-xl space-y-4">
               <div className="font-bold text-slate-700">Paketleme & Sevkiyat Kontrol</div>
-              <div className="text-[10px] text-slate-400">DHL Kargo kuryesine teslim edildi.</div>
+              <div className="text-[10px] text-slate-400">Kargo firmasına teslim edildi.</div>
               <div className="h-6" />
             </div>
           </div>

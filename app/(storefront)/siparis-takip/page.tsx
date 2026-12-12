@@ -103,15 +103,15 @@ function OrderTrackingContent() {
                 </div>
               </div>
 
-              {orderData.order.tracking_number && (
+              {orderData.order.tracking_number && orderData.order.tracking_url && (
                 <a
-                  href={orderData.order.tracking_url || 'https://www.mngkargo.com.tr/gonderitakip'}
+                  href={orderData.order.tracking_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold rounded-xl transition"
                 >
                   <Truck className="w-4 h-4 text-amber-600" />
-                  <span>DHL Kargo Takip: {orderData.order.tracking_number}</span>
+                  <span>{orderData.order.carrier_name || 'Kargo'} Takip: {orderData.order.carrier_tracking_code || orderData.order.tracking_number}</span>
                   <ExternalLink className="w-3.5 h-3.5 ml-1" />
                 </a>
               )}
