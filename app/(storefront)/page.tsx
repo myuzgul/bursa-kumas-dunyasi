@@ -5,8 +5,7 @@ import { ProductCard } from '@/components/storefront/ProductCard';
 import { HomepageShowcase } from '@/components/storefront/HomepageShowcase';
 import { CategoryShowcaseGrid } from '@/components/storefront/CategoryShowcaseGrid';
 import { getShowcaseData } from '@/lib/services/showcaseSettings';
-import { HomepageSections } from '@/components/storefront/HomepageSections';
-import { getHomeSectionsCached, slimProductForCard } from '@/lib/services/homepageSections';
+import { slimProductForCard } from '@/lib/services/homepageSections';
 import { HomeBanners } from '@/components/storefront/HomeBanners';
 import { getLiveBanners } from '@/lib/services/banners';
 import { 
@@ -20,15 +19,6 @@ export const revalidate = 60; // ISR cache revalidation
 export default function HomePage() {
   const db = dbRepo.read();
   const showcaseData = getShowcaseData();
-  // Vitrinin altındaki ürün bölümleri: sayfa hızlı açılsın diye yalnızca ilk bölümün ilk ürünleri
-  // sunucuda gönderilir; diğerleri kullanıcı aşağı indikçe yüklenir.
-  const productSections = getHomeSectionsCached().map((sec, idx) => ({
-    id: sec.id,
-    title: sec.title,
-    link_url: sec.link_url,
-    total: sec.products.length,
-    products: idx === 0 ? sec.products.slice(0, 8) : [],
-  }));
   const showcaseProducts = (showcaseData.products || []).map(slimProductForCard);
 
   // Anasayfa bannerları (admin > Bannerlar). Hiç banner yoksa klasik giriş alanı gösterilir.
@@ -111,8 +101,6 @@ export default function HomePage() {
         settings={showcaseData.settings}
       />
 
-      {/* 4. ANASAYFA ÜRÜN BÖLÜMLERİ (En Yeniler, kategori şeritleri vb.) */}
-      <HomepageSections sections={productSections} />
 
 
 
