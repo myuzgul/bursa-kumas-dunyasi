@@ -25,7 +25,7 @@ function BulkPrintContent() {
 
     const loadOrders = async () => {
       try {
-        const res = await fetch('/api/admin/orders-list');
+        const res = await fetch(`/api/admin/orders-list?ids=${encodeURIComponent(orderIds.join(','))}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           const filtered = (data.orders || []).filter((o: any) =>

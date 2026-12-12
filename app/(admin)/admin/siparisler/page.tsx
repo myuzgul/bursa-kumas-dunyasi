@@ -18,30 +18,80 @@ export default function AdminOrdersManagementPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [modalInvoiceLoading, setModalInvoiceLoading] = useState(false);
 
+  // Sayfalama: siparişler sunucudan 25'er 25'er, en yeni en üstte gelir
+  const PAGE_SIZE = 25;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [counts, setCounts] = useState({ all: 0, Hazirlaniyor: 0, Siparis_Alindi: 0, Kargoya_Verildi: 0 });
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [authError, setAuthError] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = searchQuery.trim();
+      setDebouncedQuery((prev) => {
+        if (prev !== v) setPage(1);
+        return v;
+      });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  // Filtre değişince ilk sayfaya dön
+  const changeFilter = (v: string) => {
+    setFilterStatus(v);
+    setPage(1);
+  };
+
+  const requestSeq = React.useRef(0);
+
   const fetchOrders = async () => {
+    const seq = ++requestSeq.current;
+    setLoading(true);
     try {
-      const ordersRes = await fetch(`/api/admin/orders-list?t=${Date.now()}`, {
+      const qs = new URLSearchParams({
+        page: String(page),
+        limit: String(PAGE_SIZE),
+        status: filterStatus,
+        q: debouncedQuery,
+        t: String(Date.now()),
+      });
+      const ordersRes = await fetch(`/api/admin/orders-list?${qs}`, {
         cache: 'no-store',
         headers: {
           Pragma: 'no-cache',
           'Cache-Control': 'no-cache',
         },
       });
+      if (seq !== requestSeq.current) return; // daha yeni bir istek var
+      if (ordersRes.status === 401) {
+        setAuthError(true);
+        return;
+      }
       if (ordersRes.ok) {
         const oData = await ordersRes.json();
+        if (seq !== requestSeq.current) return;
         setOrders(oData.orders || []);
         setItems(oData.items || []);
+        setTotal(Number(oData.total) || 0);
+        setTotalPages(Number(oData.totalPages) || 1);
+        if (oData.counts) setCounts(oData.counts);
+        if (oData.page && oData.page !== page) setPage(oData.page);
       }
     } catch (e) {
       console.error('Fetch orders error:', e);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+    setSelectedIds([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filterStatus, debouncedQuery]);
+
 
   // Format currency as ₺1060.60
   const formatTL = (val: number) => {
@@ -213,19 +263,8 @@ export default function AdminOrdersManagementPage() {
     }
   };
 
-  // Filtered orders
-  const filteredOrders = orders.filter((o) => {
-    if (filterStatus !== 'all' && o.status !== filterStatus) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return (
-        o.order_number?.toLowerCase().includes(q) ||
-        o.customer_name?.toLowerCase().includes(q) ||
-        o.customer_phone?.includes(q)
-      );
-    }
-    return true;
-  });
+  // Filtreleme ve arama sunucuda yapılır; burada sadece bu sayfanın siparişleri var
+  const filteredOrders = orders;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -267,44 +306,44 @@ export default function AdminOrdersManagementPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
           <button
-            onClick={() => setFilterStatus('all')}
+            onClick={() => changeFilter('all')}
             className={`px-3 py-1.5 rounded-lg border transition ${
               filterStatus === 'all'
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
-            Tüm Siparişler ({orders.length})
+            Tüm Siparişler ({counts.all.toLocaleString('tr-TR')})
           </button>
           <button
-            onClick={() => setFilterStatus('Hazirlaniyor')}
+            onClick={() => changeFilter('Hazirlaniyor')}
             className={`px-3 py-1.5 rounded-lg border transition ${
               filterStatus === 'Hazirlaniyor'
                 ? 'bg-purple-600 text-white border-purple-600'
                 : 'bg-white text-purple-900 border-purple-200 hover:bg-purple-50'
             }`}
           >
-            ✂ Üretimde / Kesimde ({orders.filter((o) => o.status === 'Hazirlaniyor' || o.status === 'Uretimde').length})
+            ✂ Üretimde / Kesimde ({counts.Hazirlaniyor.toLocaleString('tr-TR')})
           </button>
           <button
-            onClick={() => setFilterStatus('Siparis_Alindi')}
+            onClick={() => changeFilter('Siparis_Alindi')}
             className={`px-3 py-1.5 rounded-lg border transition ${
               filterStatus === 'Siparis_Alindi'
                 ? 'bg-amber-600 text-white border-amber-600'
                 : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-50'
             }`}
           >
-            Sipariş Alındı ({orders.filter((o) => o.status === 'Siparis_Alindi').length})
+            Sipariş Alındı ({counts.Siparis_Alindi.toLocaleString('tr-TR')})
           </button>
           <button
-            onClick={() => setFilterStatus('Kargoya_Verildi')}
+            onClick={() => changeFilter('Kargoya_Verildi')}
             className={`px-3 py-1.5 rounded-lg border transition ${
               filterStatus === 'Kargoya_Verildi'
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-blue-900 border-blue-200 hover:bg-blue-50'
             }`}
           >
-            📦 Kargoya Verildi ({orders.filter((o) => o.status === 'Kargoya_Verildi').length})
+            📦 Kargoya Verildi ({counts.Kargoya_Verildi.toLocaleString('tr-TR')})
           </button>
         </div>
 
@@ -362,7 +401,11 @@ export default function AdminOrdersManagementPage() {
               {filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="p-8 text-center text-slate-400">
-                    Sipariş bulunamadı.
+                    {authError
+                      ? 'Oturumunuz sona ermiş. Lütfen yönetici olarak tekrar giriş yapın.'
+                      : loading
+                        ? 'Siparişler yükleniyor...'
+                        : 'Sipariş bulunamadı.'}
                   </td>
                 </tr>
               ) : (
@@ -577,6 +620,60 @@ export default function AdminOrdersManagementPage() {
             </tbody>
           </table>
         </div>
+
+        {/* SAYFALAMA */}
+        {total > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 text-xs">
+            <span className="text-slate-500 font-semibold">
+              {((page - 1) * PAGE_SIZE + 1).toLocaleString('tr-TR')}–{Math.min(page * PAGE_SIZE, total).toLocaleString('tr-TR')} /{' '}
+              {total.toLocaleString('tr-TR')} sipariş {loading && <span className="text-blue-800">· yükleniyor...</span>}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setPage(1)}
+                disabled={page <= 1 || loading}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40"
+              >
+                « İlk
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1 || loading}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40"
+              >
+                ‹ Önceki
+              </button>
+              {Array.from({ length: 5 }, (_, i) => page - 2 + i)
+                .filter((n) => n >= 1 && n <= totalPages)
+                .map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setPage(n)}
+                    disabled={loading}
+                    className={`min-w-[34px] px-2 py-1.5 rounded-lg border font-bold ${
+                      n === page ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages || loading}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40"
+              >
+                Sonraki ›
+              </button>
+              <button
+                onClick={() => setPage(totalPages)}
+                disabled={page >= totalPages || loading}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold disabled:opacity-40"
+              >
+                Son »
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* QUICK STATUS CHANGE MODAL */}
