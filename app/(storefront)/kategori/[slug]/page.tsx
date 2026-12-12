@@ -62,7 +62,7 @@ const LEGACY_ID_MAP: Record<string, string[]> = {
 };
 
 export default function CategoryPage({ params, searchParams }: CategoryPageProps) {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const slug = params.slug;
 
   let currentCategory: any = null;
@@ -185,6 +185,24 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
     products.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
+  // Sayfalama: sayfa hızlı açılsın diye ürünler 48'er gösterilir (?sayfa=2 ...)
+  const PER_PAGE = 48;
+  const totalPages = Math.max(1, Math.ceil(products.length / PER_PAGE));
+  const pageNum = Math.min(totalPages, Math.max(1, parseInt(String(searchParams.sayfa || '1'), 10) || 1));
+  const pageProducts = products.slice((pageNum - 1) * PER_PAGE, pageNum * PER_PAGE);
+  const pageHref = (n: number) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(searchParams || {})) {
+      if (k !== 'sayfa' && typeof v === 'string' && v) qs.set(k, v);
+    }
+    if (n > 1) qs.set('sayfa', String(n));
+    const q = qs.toString();
+    return `/kategori/${slug}${q ? `?${q}` : ''}`;
+  };
+  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
+    (n) => n === 1 || n === totalPages || Math.abs(n - pageNum) <= 2
+  );
+
   // Categories with counts for sidebar
   const allCategories = (db.categories || [])
     .filter((c: any) => c.is_active === 1 || c.is_active === undefined)
@@ -304,11 +322,41 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
-              {products.map((product: any) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
+                {pageProducts.map((product: any) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <nav className="flex flex-wrap items-center justify-center gap-1.5 pt-4 text-xs font-bold" aria-label="Sayfalar">
+                  {pageNum > 1 && (
+                    <Link href={pageHref(pageNum - 1)} className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">
+                      ‹ Önceki
+                    </Link>
+                  )}
+                  {pageNumbers.map((n, i) => (
+                    <React.Fragment key={n}>
+                      {i > 0 && n - pageNumbers[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+                      <Link
+                        href={pageHref(n)}
+                        className={`min-w-[36px] text-center px-3 py-2 rounded-lg border ${
+                          n === pageNum ? 'bg-blue-900 text-white border-blue-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        {n}
+                      </Link>
+                    </React.Fragment>
+                  ))}
+                  {pageNum < totalPages && (
+                    <Link href={pageHref(pageNum + 1)} className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">
+                      Sonraki ›
+                    </Link>
+                  )}
+                </nav>
+              )}
+            </>
           )}
         </main>
       </div>

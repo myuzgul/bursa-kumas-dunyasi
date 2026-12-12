@@ -1,4 +1,4 @@
-import { readDb, writeDb } from '../db/repo';
+import { readDb, writeDb, readCatalog } from '../db/repo';
 
 export interface ShippingSettings {
   free_shipping_threshold: number; // e.g. 1000. If 0, all orders have free shipping!
@@ -42,6 +42,9 @@ export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
 
 export function getShippingSettings(): ShippingSettings {
   try {
+    // Hızlı yol: ayarlar zaten kayıtlıysa hafif katalogdan oku
+    const cat = readCatalog();
+    if (cat.shipping_settings) return { ...cat.shipping_settings };
     const db = readDb();
     if (!db.shipping_settings) {
       db.shipping_settings = { ...DEFAULT_SHIPPING_SETTINGS };

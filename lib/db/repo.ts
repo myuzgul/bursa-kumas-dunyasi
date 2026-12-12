@@ -421,6 +421,35 @@ export function writeDb(data: DatabaseData): void {
   }
 }
 
+/**
+ * Mağaza (vitrin) sayfaları için hafif katalog.
+ * Ürün ve kategori sayfaları siparişlere, loglara, müşteri kayıtlarına ihtiyaç duymaz; bunlar
+ * çıkarılmış bir kopya veritabanı değişene kadar bellekte paylaşılır ve her tıklamada büyük dosya
+ * yeniden işlenmez. SADECE OKUMA içindir: dönen nesne değiştirilmemeli ve yazılmamalıdır.
+ */
+const NON_CATALOG_KEYS = [
+  'orders', 'order_items', 'order_status_history', 'audit_logs', 'email_logs', 'sms_logs', 'carts', 'cart_items',
+  'user_sessions', 'security_logs', 'stock_history', 'price_history', 'payments', 'shipping_logs', 'invoice_logs',
+  'coupon_usages', 'users', 'user_addresses', 'wishlists', 'user_notifications', 'outlet_reservations', 'product_costs',
+  'admin_users', 'coupons',
+];
+
+export function readCatalog(): DatabaseData {
+  const file = getDbPath();
+  let st: any = null;
+  try {
+    st = fs.statSync(file);
+  } catch {
+    st = null;
+  }
+  const cached = g.__bkdCatalog;
+  if (st && cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.data;
+  const data: any = readDb();
+  for (const k of NON_CATALOG_KEYS) if (k in data) data[k] = [];
+  if (st) g.__bkdCatalog = { mtimeMs: st.mtimeMs, size: st.size, data };
+  return data;
+}
+
 // Atomic transaction helper
 export function transaction<T>(callback: (db: DatabaseData) => { data: DatabaseData; result: T }): T {
   const currentDb = readDb();
@@ -431,6 +460,7 @@ export function transaction<T>(callback: (db: DatabaseData) => { data: DatabaseD
 
 export const dbRepo = {
   read: readDb,
+  readCatalog,
   write: writeDb,
   transaction,
 };

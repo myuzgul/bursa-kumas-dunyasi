@@ -55,7 +55,7 @@ const API = {
 };
 
 export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
-  const src: any = db || dbRepo.read();
+  const src: any = db || dbRepo.readCatalog();
   const s = src.navlungo_settings || {};
   const carriers: NavlungoCarrier[] = Array.isArray(s.carriers) && s.carriers.length
     ? s.carriers.map((c: any) => ({

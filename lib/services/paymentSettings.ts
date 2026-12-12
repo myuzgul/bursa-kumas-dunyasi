@@ -103,7 +103,7 @@ export const defaultPaymentSettings: PaymentSettings = {
 };
 
 export function getPaymentSettings(): PaymentSettings {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   if (!db.payment_settings) {
     return defaultPaymentSettings;
   }

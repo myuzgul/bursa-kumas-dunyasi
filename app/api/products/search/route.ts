@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ products: [] });
   }
 
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const products = (db.products || [])
     .filter(
       (p: any) =>

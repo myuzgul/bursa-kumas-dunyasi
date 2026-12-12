@@ -20,6 +20,7 @@ export const CategorySortSelect: React.FC<CategorySortSelectProps> = ({ currentS
     } else {
       params.delete('sort');
     }
+    params.delete('sayfa'); // filtre/sıralama değişince ilk sayfaya dön
     router.push(`${pathname}?${params.toString()}`);
   };
 

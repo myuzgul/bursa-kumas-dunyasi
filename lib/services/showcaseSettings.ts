@@ -23,7 +23,7 @@ export const defaultShowcaseSettings: ShowcaseSettings = {
 };
 
 export function getShowcaseSettings(): ShowcaseSettings {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   if (!db.showcase_settings) {
     return defaultShowcaseSettings;
   }
@@ -73,7 +73,7 @@ export function updateProductShowcaseOrder(productId: string, orderIndex: number
 }
 
 export function getShowcaseData() {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const settings = getShowcaseSettings();
   
   if (!settings.is_active) {

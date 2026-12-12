@@ -6,12 +6,15 @@ import { ProductDetailClient } from '@/components/storefront/ProductDetailClient
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/utils/seo';
 import { parseYoutubeId, youtubeThumbnail } from '@/lib/utils/youtube';
 
+// Sayfa 60 sn önbellekte tutulur; tıklayınca anında açılır, fiyat/stok değişikliği en geç 1 dk'da yansır
+export const revalidate = 60;
+
 interface ProductPageProps {
   params: { slug: string };
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const product = db.products?.find((p: any) => p.slug === params.slug && p.is_active === 1);
   if (!product) return {};
 
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 }
 
 export default function ProductPage({ params }: ProductPageProps) {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const product = db.products?.find((p: any) => p.slug === params.slug && p.is_active === 1);
 
   if (!product) {

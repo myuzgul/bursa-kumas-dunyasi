@@ -17,7 +17,7 @@ import { getOrganizationSchema } from '@/lib/utils/seo';
 export const revalidate = 60; // ISR cache revalidation
 
 export default function HomePage() {
-  const db = dbRepo.read();
+  const db = dbRepo.readCatalog();
   const showcaseData = getShowcaseData();
   const showcaseProducts = (showcaseData.products || []).map(slimProductForCard);
 

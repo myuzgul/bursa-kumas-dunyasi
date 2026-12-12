@@ -58,6 +58,7 @@ export const CategoryFilterSidebar: React.FC<CategoryFilterSidebarProps> = ({
       params.delete('max_price');
     }
 
+    params.delete('sayfa'); // filtre/sıralama değişince ilk sayfaya dön
     router.push(`${pathname}?${params.toString()}`);
     setIsMobileOpen(false);
   };
