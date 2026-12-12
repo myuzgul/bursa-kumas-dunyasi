@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/auth/adminGuard';
 import { readDb } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
 import {
-  collectImageUrls, getImageJob, getLastImageJob, getRunningImageJob, isWebpAvailable, startImageJob,
+  collectImageUrls, getImageJob, getLastImageJob, getRunningImageJob, getSharpError, isWebpAvailable, startImageJob,
 } from '@/lib/services/imageOptimizer';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +21,7 @@ export async function GET(req: Request) {
   return NextResponse.json(
     {
       available: isWebpAvailable(),
+      error: getSharpError(),
       pending: { local: local.length, remote: remote.length },
       job: getRunningImageJob() || getLastImageJob(),
     },

@@ -15,25 +15,61 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { createRequire } from 'module';
 import { readDb, writeDb } from '../db/repo';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads');
 export const WEBP_MAX_WIDTH = 2000;
 export const WEBP_QUALITY = 80;
 
-let sharpCache: any | undefined;
+declare const __non_webpack_require__: any;
 
-/** sharp'ı çalışma anında yükler (paket yoksa null döner, derleme bozulmaz). */
-export function getSharp(): any | null {
-  if (sharpCache !== undefined) return sharpCache;
+let sharpCache: any | null | undefined;
+let sharpCheckedAt = 0;
+let sharpError = '';
+
+/** Derleyiciye (webpack) takılmadan Node'un kendi require fonksiyonunu döner. */
+function nodeRequire(): any {
   try {
-    const req = createRequire(path.join(process.cwd(), 'package.json'));
-    sharpCache = req('sharp');
+    if (typeof __non_webpack_require__ === 'function') return __non_webpack_require__;
   } catch {
-    sharpCache = null;
+    // yok sayılır
   }
-  return sharpCache;
+  try {
+    // eslint-disable-next-line no-eval
+    return eval('require');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * sharp'ı çalışma anında yükler. Paket yoksa null döner, site çalışmaya devam eder.
+ * Bulunamazsa dakikada bir tekrar dener (sonradan kurulursa yeniden başlatmadan da algılanır).
+ */
+export function getSharp(): any | null {
+  if (sharpCache) return sharpCache;
+  if (sharpCache === null && Date.now() - sharpCheckedAt < 60 * 1000) return null;
+  sharpCheckedAt = Date.now();
+  const req = nodeRequire();
+  const candidates = ['sharp', path.join(process.cwd(), 'node_modules', 'sharp')];
+  for (const c of candidates) {
+    try {
+      if (!req) throw new Error('require kullanılamıyor');
+      const mod = req(c);
+      sharpCache = mod && mod.default ? mod.default : mod;
+      sharpError = '';
+      return sharpCache;
+    } catch (err: any) {
+      sharpError = String(err?.message || err).split('\n')[0].slice(0, 300);
+    }
+  }
+  sharpCache = null;
+  console.error('[webp] sharp yüklenemedi:', sharpError);
+  return null;
+}
+
+export function getSharpError() {
+  return sharpError;
 }
 
 export function isWebpAvailable() {

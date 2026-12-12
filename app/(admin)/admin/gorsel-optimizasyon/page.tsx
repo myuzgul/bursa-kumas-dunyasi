@@ -26,6 +26,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toLocaleString('tr-TR', { maximum
 
 export default function AdminImageOptimizePage() {
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [sharpError, setSharpError] = useState('');
   const [pending, setPending] = useState<{ local: number; remote: number }>({ local: 0, remote: 0 });
   const [job, setJob] = useState<Job | null>(null);
   const [includeRemote, setIncludeRemote] = useState(true);
@@ -42,6 +43,7 @@ export default function AdminImageOptimizePage() {
     }
     const data = await res.json();
     setAvailable(Boolean(data.available));
+    setSharpError(data.error || '');
     setPending(data.pending || { local: 0, remote: 0 });
     setJob(data.job || null);
   }, []);
@@ -120,6 +122,7 @@ export default function AdminImageOptimizePage() {
         <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-1">
           <div className="font-black flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> WebP dönüştürücü sunucuda kurulu değil</div>
           <p>Sunucuda proje klasöründe <code className="bg-white px-1 rounded">npm install</code> çalıştırıp siteyi yeniden başlatın. O zamana kadar görseller orijinal hâliyle kaydedilir; site normal çalışır.</p>
+          {sharpError && <p className="font-mono text-[10px] bg-white/70 rounded p-2 break-all">Teknik ayrıntı: {sharpError}</p>}
         </div>
       )}
 
