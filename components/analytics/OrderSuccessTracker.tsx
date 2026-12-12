@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
+import { metaItemId } from '@/lib/analytics/metaIds';
 
 interface OrderSuccessTrackerProps {
   orderNumber: string;
@@ -11,7 +12,8 @@ interface OrderSuccessTrackerProps {
 
 export function OrderSuccessTracker({ orderNumber, order, items = [] }: OrderSuccessTrackerProps) {
   useEffect(() => {
-    if (!orderNumber || typeof window === 'undefined') return;
+    // Gerçek bir sipariş yoksa (sayfa doğrudan açıldıysa) Purchase gönderme; reklam verisini bozmasın
+    if (!orderNumber || !order || typeof window === 'undefined') return;
 
     const storageKey = `bkd_tracked_purchase_${orderNumber}`;
     const alreadyTracked = sessionStorage.getItem(storageKey);
@@ -19,9 +21,9 @@ export function OrderSuccessTracker({ orderNumber, order, items = [] }: OrderSuc
     if (!alreadyTracked) {
       const eventId = `bkd_purchase_${orderNumber}`;
 
-      // 1. Content IDs (Product SKUs or IDs matching Meta Catalog Feed)
+      // 1. Katalogla aynı kimlikler (varyasyon varsa varyasyon numarası, yoksa ürün numarası)
       const contentIds = items.length > 0
-        ? items.map((it: any) => String(it.product_sku || it.sku || it.product_id || it.id || ''))
+        ? items.map((it: any) => metaItemId(it.product_id || it.productId, it.variant_id || it.variantId))
         : [orderNumber];
 
       // 2. Primary Category
@@ -32,7 +34,7 @@ export function OrderSuccessTracker({ orderNumber, order, items = [] }: OrderSuc
       // 3. Contents Array
       const contents = items.length > 0
         ? items.map((it: any) => ({
-            id: String(it.product_sku || it.sku || it.product_id || it.id || ''),
+            id: metaItemId(it.product_id || it.productId, it.variant_id || it.variantId),
             quantity: Number(it.meter_quantity || it.quantity || 1),
             item_price: Number(it.unit_price || it.price || 0),
             name: it.product_name || it.name || 'Kumaş',

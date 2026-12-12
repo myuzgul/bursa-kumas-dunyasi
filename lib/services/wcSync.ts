@@ -1,3 +1,4 @@
+import { normalizeTrAddress } from '../utils/turkeyProvinces';
 import { readDb, writeDb } from '@/lib/db/repo';
 
 export interface SyncOptions {
@@ -412,7 +413,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         customer_name: customerFullName,
         customer_email: o.billing?.email || '',
         customer_phone: o.billing?.phone || '',
-        shipping_address: {
+        shipping_address: normalizeTrAddress({
           fullName: [o.shipping?.first_name, o.shipping?.last_name].filter(Boolean).join(' ') || customerFullName,
           phone: o.shipping?.phone || o.billing?.phone || '',
           city: o.shipping?.city || o.billing?.city || '',
@@ -423,8 +424,8 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
           companyName: o.billing?.company || '',
           taxNumber: '',
           taxOffice: '',
-        },
-        billing_address: {
+        }),
+        billing_address: normalizeTrAddress({
           fullName: customerFullName,
           phone: o.billing?.phone || '',
           city: o.billing?.city || '',
@@ -435,7 +436,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
           companyName: o.billing?.company || '',
           taxNumber: '',
           taxOffice: '',
-        },
+        }),
         subtotal: Number(o.total) - Number(o.shipping_total || 0),
         discount_total: Number(o.discount_total || 0),
         payment_discount: 0,

@@ -73,13 +73,21 @@ export async function trackStorefrontEvent(
   });
 
   // 2. Client-side Meta Pixel with EventID for deduplication
-  if (typeof (window as any).fbq === 'function') {
-    try {
-      (window as any).fbq('track', eventName, eventData, { eventID: eventId });
-    } catch (e) {
-      console.warn('Meta Pixel dispatch error:', e);
+  //    Pixel, ayarlar yüklendikten sonra başlatılır; sayfa açılır açılmaz gelen olaylar (ViewContent vb.)
+  //    kaybolmasın diye Pixel hazır olana kadar kısa süre beklenir.
+  const sendPixel = (tries: number) => {
+    const w = window as any;
+    if (typeof w.fbq === 'function') {
+      try {
+        w.fbq('track', eventName, eventData, { eventID: eventId });
+      } catch (e) {
+        console.warn('Meta Pixel dispatch error:', e);
+      }
+    } else if (tries > 0) {
+      setTimeout(() => sendPixel(tries - 1), 500);
     }
-  }
+  };
+  sendPixel(16);
 
   // 3. Client-side GA4 / Google Ads gtag
   if (typeof (window as any).gtag === 'function') {
@@ -91,6 +99,27 @@ export async function trackStorefrontEvent(
     } catch (e) {
       console.warn('Google gtag dispatch error:', e);
     }
+  }
+
+  // 3b. Google Ads satın alma dönüşümü (Ayarlar > Google Ads dönüşüm kimliği + etiketi girildiyse)
+  if (eventName === 'Purchase') {
+    const sendConversion = (tries: number) => {
+      const w = window as any;
+      const sendTo = w.__bkdAdsSendTo;
+      if (sendTo && typeof w.gtag === 'function') {
+        try {
+          w.gtag('event', 'conversion', {
+            send_to: sendTo,
+            value: eventData.value,
+            currency: eventData.currency || 'TRY',
+            transaction_id: eventData.order_id || '',
+          });
+        } catch {}
+      } else if (tries > 0) {
+        setTimeout(() => sendConversion(tries - 1), 1000);
+      }
+    };
+    sendConversion(8);
   }
 
   // 4. Server-side Meta Conversions API (CAPI) Relay

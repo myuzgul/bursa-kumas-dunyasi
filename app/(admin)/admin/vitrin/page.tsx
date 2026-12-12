@@ -1,564 +1,304 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { 
-  Sparkles, Save, Search, CheckCircle2, AlertCircle, 
-  Layers, Package, Eye, EyeOff, RefreshCw, SlidersHorizontal,
-  Sliders, ArrowUpDown, Filter, Check, ChevronRight, ExternalLink
+import {
+  Sparkles, Save, Search, Plus, X, ArrowUp, ArrowDown, ChevronsUp, AlertTriangle, CheckCircle2, ExternalLink, Package,
 } from 'lucide-react';
-import { formatCurrency } from '@/lib/services/meterEngine';
 
-interface ShowcaseSettings {
+interface Item {
+  id: string;
+  name: string;
+  sku: string;
+  image: string;
+  price: number;
+  category: string;
+  is_active: number;
+  in_stock: boolean;
+  is_featured: number;
+}
+
+interface Settings {
   title: string;
   subtitle: string;
   badge_suffix: string;
   show_model_count: number;
-  show_all_tab: number;
-  all_tab_title: string;
-  max_items: number;
   is_active: number;
 }
 
-interface ProductItem {
-  id: string;
-  name: string;
-  sku: string;
-  category_id: string;
-  category_name: string;
-  base_price: number;
-  discount_price?: number;
-  main_image_url: string;
-  stock_meter: number;
-  is_active: number;
-  is_featured: number;
-  vitrin_order: number;
+const tl = (n: number) => `${Number(n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+const inputCls = 'w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900';
+
+/** Sunucu yanıtını güvenle okur (HTML hata sayfası gelirse anlaşılır mesaj verir). */
+async function readJson(res: Response) {
+  const type = res.headers.get('content-type') || '';
+  if (!type.includes('application/json')) {
+    throw new Error(res.status === 401 ? 'Oturumunuz sona ermiş, tekrar giriş yapın.' : `Sunucu beklenmeyen yanıt verdi (HTTP ${res.status}). Sayfayı yenileyip tekrar deneyin.`);
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || `Hata (HTTP ${res.status})`);
+  return data;
 }
 
-interface CategoryItem {
-  id: string;
-  name: string;
-  slug: string;
-}
+const Thumb: React.FC<{ src: string }> = ({ src }) => (
+  <img
+    src={src}
+    alt=""
+    className="w-11 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 flex-shrink-0"
+    onError={(e) => {
+      (e.currentTarget as HTMLImageElement).style.visibility = 'hidden';
+    }}
+  />
+);
 
 export default function AdminVitrinPage() {
-  const [settings, setSettings] = useState<ShowcaseSettings | null>(null);
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [featured, setFeatured] = useState<Item[]>([]);
+  const [results, setResults] = useState<Item[]>([]);
+  const [q, setQ] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const searchSeq = useRef(0);
 
-  // Filters
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filterVisibility, setFilterVisibility] = useState<'all' | 'featured' | 'not_featured'>('all');
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/settings/showcase');
-      const data = await res.json();
-      if (data.success) {
-        setSettings(data.settings);
-        setProducts(data.products || []);
-        setCategories(data.categories || []);
-      }
-    } catch (err) {
-      console.error('Failed to load showcase data:', err);
+      const data = await readJson(await fetch('/api/admin/showcase', { cache: 'no-store' }));
+      setSettings({
+        title: data.settings.title || '',
+        subtitle: data.settings.subtitle || '',
+        badge_suffix: data.settings.badge_suffix || 'Kumaş',
+        show_model_count: data.settings.show_model_count ?? 1,
+        is_active: data.settings.is_active ?? 1,
+      });
+      setFeatured(data.featured || []);
+      setDirty(false);
+    } catch (err: any) {
+      setToast({ ok: false, text: err.message });
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Ürün arama (yazmayı bırakınca)
+  useEffect(() => {
+    const seq = ++searchSeq.current;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const data = await readJson(await fetch(`/api/admin/showcase?q=${encodeURIComponent(q.trim())}`, { cache: 'no-store' }));
+        if (seq === searchSeq.current) setResults(data.results || []);
+      } catch (err: any) {
+        if (seq === searchSeq.current) setToast({ ok: false, text: err.message });
+      } finally {
+        if (seq === searchSeq.current) setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const featuredIds = new Set(featured.map((f) => f.id));
+
+  const add = (item: Item, toTop = false) => {
+    if (featuredIds.has(item.id)) return;
+    setFeatured((list) => (toTop ? [{ ...item, is_featured: 1 }, ...list] : [...list, { ...item, is_featured: 1 }]));
+    setDirty(true);
+  };
+  const remove = (id: string) => {
+    setFeatured((list) => list.filter((x) => x.id !== id));
+    setDirty(true);
+  };
+  const move = (idx: number, to: number) => {
+    setFeatured((list) => {
+      if (to < 0 || to >= list.length) return list;
+      const copy = [...list];
+      const [it] = copy.splice(idx, 1);
+      copy.splice(to, 0, it);
+      return copy;
+    });
+    setDirty(true);
+  };
+  const setS = (patch: Partial<Settings>) => {
+    setSettings((s) => (s ? { ...s, ...patch } : s));
+    setDirty(true);
   };
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     if (!settings) return;
-
-    setSavingSettings(true);
-    setFeedback(null);
-
+    setSaving(true);
+    setToast(null);
     try {
-      const res = await fetch('/api/admin/settings/showcase', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({ type: 'success', message: 'Vitrin ayarları başarıyla kaydedildi!' });
-        setSettings(data.settings);
-      } else {
-        setFeedback({ type: 'error', message: data.message || 'Kayıt sırasında hata oluştu.' });
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Bağlantı hatası oluştu.' });
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
-  const handleToggleShowcase = async (product: ProductItem) => {
-    setTogglingId(product.id);
-    const newFeatured = product.is_featured === 1 ? 0 : 1;
-
-    // Optimistic UI update
-    setProducts((prev) =>
-      prev.map((p) => (p.id === product.id ? { ...p, is_featured: newFeatured } : p))
-    );
-
-    try {
-      const res = await fetch('/api/admin/products/toggle-showcase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: product.id, isFeatured: newFeatured === 1 }),
-      });
-      const data = await res.json();
-      if (!data.success) {
-        // Revert on error
-        setProducts((prev) =>
-          prev.map((p) => (p.id === product.id ? { ...p, is_featured: product.is_featured } : p))
-        );
-        alert(data.message || 'Hata oluştu.');
-      }
-    } catch (err) {
-      // Revert on error
-      setProducts((prev) =>
-        prev.map((p) => (p.id === product.id ? { ...p, is_featured: product.is_featured } : p))
+      await readJson(
+        await fetch('/api/admin/showcase', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ settings, productIds: featured.map((f) => f.id) }),
+        })
       );
+      setDirty(false);
+      setToast({ ok: true, text: 'Vitrin kaydedildi. Anasayfada 1 dakika içinde görünür.' });
+    } catch (err: any) {
+      setToast({ ok: false, text: err.message });
     } finally {
-      setTogglingId(null);
+      setSaving(false);
     }
   };
 
-  const handleOrderChange = async (productId: string, newOrder: number) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === productId ? { ...p, vitrin_order: newOrder } : p))
-    );
-
-    try {
-      await fetch('/api/admin/products/toggle-showcase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, orderIndex: newOrder }),
-      });
-    } catch (err) {
-      console.error('Failed to update vitrin order:', err);
-    }
-  };
-
-  // Compute counts
-  const totalFeaturedCount = products.filter((p) => p.is_featured === 1).length;
-
-  const categoryCounts = categories.map((cat) => {
-    const catProducts = products.filter((p) => p.category_id === cat.id);
-    const catFeaturedCount = catProducts.filter((p) => p.is_featured === 1).length;
-    return {
-      ...cat,
-      total: catProducts.length,
-      featured: catFeaturedCount,
-    };
-  });
-
-  // Filter products for display
-  const filteredProducts = products.filter((p) => {
-    // Category filter
-    if (selectedCategory !== 'all' && p.category_id !== selectedCategory) {
-      return false;
-    }
-    // Visibility filter
-    if (filterVisibility === 'featured' && p.is_featured !== 1) return false;
-    if (filterVisibility === 'not_featured' && p.is_featured === 1) return false;
-
-    // Search query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const matchName = p.name.toLowerCase().includes(q);
-      const matchSku = p.sku.toLowerCase().includes(q);
-      const matchCat = p.category_name.toLowerCase().includes(q);
-      if (!matchName && !matchSku && !matchCat) return false;
-    }
-
-    return true;
-  });
-
-  if (loading || !settings) {
-    return (
-      <div className="p-8 flex items-center justify-center min-h-[400px]">
-        <div className="flex items-center gap-3 text-slate-500 font-semibold text-sm">
-          <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
-          <span>Vitrin ayarları ve ürünler yükleniyor...</span>
-        </div>
-      </div>
-    );
-  }
+  const hiddenCount = featured.filter((f) => !f.in_stock || f.is_active !== 1).length;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="space-y-5 max-w-6xl mx-auto pb-24">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-black text-slate-900 flex items-center gap-2.5">
-            <Sparkles className="w-6 h-6 text-amber-500" />
-            <span>Ana Sayfa Vitrin Yönetimi</span>
-            <span className="text-xs font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
-              {totalFeaturedCount} Vitrin Ürünü Aktif
-            </span>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <Sparkles className="w-6 h-6 text-amber-500" /> Anasayfa Vitrini
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Ana sayfa vitrininde listelenecek kumaşları ve sıralamalarını yönetin.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Sağdan ürün arayıp ekleyin, soldan sırasını ayarlayın, en son <strong>Kaydet</strong>&apos;e basın.
+            Stokta olmayan ürünler anasayfada otomatik gizlenir.
           </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/"
-            target="_blank"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition"
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span>Vitrini Önizle</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={savingSettings}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition disabled:opacity-50"
-          >
-            {savingSettings ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>{savingSettings ? 'Kaydediliyor...' : 'Ayarları Kaydet'}</span>
-          </button>
-        </div>
+        <Link href="/" target="_blank" className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl">
+          <ExternalLink className="w-4 h-4" /> Anasayfayı Aç
+        </Link>
       </div>
 
-      {feedback && (
-        <div
-          className={`p-4 rounded-xl flex items-center gap-3 text-xs font-semibold ${
-            feedback.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
-          )}
-          <span>{feedback.message}</span>
+      {toast && (
+        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${toast.ok ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+          {toast.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+          {toast.text}
         </div>
       )}
 
-      {/* 1. VITRIN SETTINGS CARD */}
-      <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-blue-600" />
-            <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Vitrin Başlık & Görünüm Ayarları
-            </h2>
+      {/* Ayarlar */}
+      {settings && (
+        <section className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">Vitrin başlığı</label>
+            <input value={settings.title} onChange={(e) => setS({ title: e.target.value })} className={inputCls} />
           </div>
-
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={settings.is_active === 1}
-              onChange={(e) =>
-                setSettings({ ...settings, is_active: e.target.checked ? 1 : 0 })
-              }
-              className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-            />
-            <span className="text-xs font-bold text-slate-800">
-              {settings.is_active === 1 ? 'Vitrin Bölümü Aktif' : 'Vitrin Bölümü Pasif'}
-            </span>
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">Alt açıklama (isteğe bağlı)</label>
+            <input value={settings.subtitle} onChange={(e) => setS({ subtitle: e.target.value })} className={inputCls} />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+            <input type="checkbox" checked={settings.is_active === 1} onChange={(e) => setS({ is_active: e.target.checked ? 1 : 0 })} />
+            Vitrin anasayfada görünsün
           </label>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Vitrin Başlığı (Ana Sayfada Görünen) *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="Örn: Öne Çıkan Kumaşlarımız"
-              value={settings.title}
-              onChange={(e) => setSettings({ ...settings, title: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
-          </div>
-
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+            <input type="checkbox" checked={settings.show_model_count === 1} onChange={(e) => setS({ show_model_count: e.target.checked ? 1 : 0 })} />
+            Başlığın yanında ürün sayısı
+          </label>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Sayaç İsim Eki
-            </label>
-            <input
-              type="text"
-              placeholder="Örn: Kumaş veya Model"
-              value={settings.badge_suffix}
-              onChange={(e) => setSettings({ ...settings, badge_suffix: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">Sayı etiketi</label>
+            <input value={settings.badge_suffix} onChange={(e) => setS({ badge_suffix: e.target.value })} placeholder="Kumaş" className={inputCls} />
           </div>
+        </section>
+      )}
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Maksimum Ürün Sayısı
-            </label>
-            <input
-              type="number"
-              min="4"
-              max="100"
-              value={settings.max_items}
-              onChange={(e) => setSettings({ ...settings, max_items: Number(e.target.value) || 24 })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        {/* Vitrindeki ürünler */}
+        <section className="lg:col-span-3 bg-white rounded-2xl border border-slate-200">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900">Vitrindeki ürünler ({featured.length})</h2>
+            {hiddenCount > 0 && (
+              <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                {hiddenCount} ürün stokta yok / pasif – sitede gizli
+              </span>
+            )}
           </div>
+          {loading ? (
+            <div className="p-10 text-center text-xs text-slate-500">Yükleniyor...</div>
+          ) : featured.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500 space-y-2">
+              <Package className="w-8 h-8 text-slate-300 mx-auto" />
+              <p>Vitrinde ürün yok. Sağdaki aramadan ürün ekleyin.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto">
+              {featured.map((f, i) => {
+                const hidden = !f.in_stock || f.is_active !== 1;
+                return (
+                  <li key={f.id} className={`flex items-center gap-3 px-3 py-2 ${hidden ? 'bg-amber-50/50' : ''}`}>
+                    <span className="w-7 text-center text-[11px] font-black text-slate-400">{i + 1}</span>
+                    <Thumb src={f.image} />
+                    <div className="min-w-0 flex-1">
+                      <div className={`text-xs font-bold line-clamp-1 ${hidden ? 'text-slate-500' : 'text-slate-900'}`}>{f.name}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {f.sku} · {f.category} · {tl(f.price)}
+                        {hidden && <span className="ml-1 font-bold text-amber-700">· {f.is_active !== 1 ? 'pasif' : 'stokta yok'}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button onClick={() => move(i, 0)} disabled={i === 0} title="En üste" className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30"><ChevronsUp className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => move(i, i - 1)} disabled={i === 0} title="Yukarı" className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30"><ArrowUp className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => move(i, i + 1)} disabled={i === featured.length - 1} title="Aşağı" className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30"><ArrowDown className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => remove(f.id)} title="Vitrinden çıkar" className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><X className="w-3.5 h-3.5" /></button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Alt Açıklama (Opsiyonel)
-            </label>
-            <input
-              type="text"
-              placeholder="Boş bırakılabilir"
-              value={settings.subtitle}
-              onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
+        {/* Ürün arama */}
+        <section className="lg:col-span-2 bg-white rounded-2xl border border-slate-200">
+          <div className="px-4 py-3 border-b border-slate-100 space-y-2">
+            <h2 className="text-sm font-black text-slate-900">Ürün ekle</h2>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ürün adı, kod veya kategori yazın..." className={`${inputCls} pl-9`} />
+            </div>
           </div>
+          <ul className="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto">
+            {searching && results.length === 0 ? (
+              <li className="p-6 text-center text-xs text-slate-500">Aranıyor...</li>
+            ) : results.length === 0 ? (
+              <li className="p-6 text-center text-xs text-slate-500">Sonuç yok.</li>
+            ) : (
+              results.map((r) => {
+                const inShowcase = featuredIds.has(r.id);
+                const hidden = !r.in_stock || r.is_active !== 1;
+                return (
+                  <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+                    <Thumb src={r.image} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-1">{r.name}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {r.sku} · {tl(r.price)}
+                        {hidden && <span className="ml-1 font-bold text-amber-700">· {r.is_active !== 1 ? 'pasif' : 'stokta yok'}</span>}
+                      </div>
+                    </div>
+                    {inShowcase ? (
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg">Vitrinde</span>
+                    ) : (
+                      <button onClick={() => add(r)} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-bold rounded-lg">
+                        <Plus className="w-3.5 h-3.5" /> Ekle
+                      </button>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </section>
+      </div>
 
-          <div className="flex items-center gap-4 pt-4 sm:col-span-2">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={settings.show_model_count === 1}
-                onChange={(e) =>
-                  setSettings({ ...settings, show_model_count: e.target.checked ? 1 : 0 })
-                }
-                className="rounded text-blue-600"
-              />
-              <span>Başlık Yanında Model Sayacı Göster (Örn: 23 Model)</span>
-            </label>
-          </div>
-        </div>
-      </form>
-
-      {/* 2. CATEGORY PILLS & MANAGEMENT BAR */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <Layers className="w-4 h-4 text-emerald-600" />
-              <span>Vitrine Ürün Ekle / Çıkar</span>
-            </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Vitrine yalnızca ürün tek tek eklenir. Aşağıdaki kategori butonları sadece listedeki ürünleri bulmanızı kolaylaştıran bir filtredir; ana sayfada kategori sekmesi gösterilmez.
-            </p>
-          </div>
-
-        </div>
-
-        {/* Category Filter Pills (Exact same visual styling as requested) */}
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('all')}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
-              selectedCategory === 'all'
-                ? 'bg-slate-950 text-white shadow-sm ring-2 ring-slate-900/20'
-                : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            <span>Tümü</span>
-            <span className={`text-[11px] font-semibold px-1.5 py-0.2 rounded-full ${
-              selectedCategory === 'all' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-600'
-            }`}>
-              {totalFeaturedCount}
-            </span>
+      {dirty && (
+        <div className="fixed bottom-6 right-6 z-40">
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black rounded-2xl shadow-xl disabled:opacity-60">
+            <Save className="w-4 h-4" /> {saving ? 'Kaydediliyor...' : 'Vitrini Kaydet'}
           </button>
-
-          {categoryCounts.map((cat) => {
-            const isSelected = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
-                  isSelected
-                    ? 'bg-slate-950 text-white shadow-sm ring-2 ring-slate-900/20'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <span>{cat.name}</span>
-                <span className={`text-[11px] font-semibold px-1.5 py-0.2 rounded-full ${
-                  isSelected ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {cat.featured}
-                </span>
-              </button>
-            );
-          })}
         </div>
-
-        {/* Search & Filter Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2">
-          <div className="sm:col-span-8 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Ürün adı, SKU veya kategori ile filtrele..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
-          </div>
-
-          <div className="sm:col-span-4">
-            <select
-              value={filterVisibility}
-              onChange={(e) => setFilterVisibility(e.target.value as any)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-            >
-              <option value="all">Tüm Ürünleri Göster</option>
-              <option value="featured">Sadece Vitrindekiler ({totalFeaturedCount})</option>
-              <option value="not_featured">Vitrinde Olmayanlar</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. PRODUCTS LIST TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-800">
-            Listelenen Kumaşlar ({filteredProducts.length})
-          </span>
-          <span className="text-[11px] text-slate-500">
-            Vitrin durumu için sağdaki anahtara tıklayınız.
-          </span>
-        </div>
-
-        {filteredProducts.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 space-y-2">
-            <Package className="w-8 h-8 mx-auto text-slate-300" />
-            <p className="text-xs">Seçilen kriterlere uygun kumaş bulunamadı.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-[11px]">
-                  <th className="p-3 w-16 text-center">Görsel</th>
-                  <th className="p-3">Kumaş Adı & SKU</th>
-                  <th className="p-3">Kategori</th>
-                  <th className="p-3">Birim Fiyat</th>
-                  <th className="p-3 w-28 text-center">Vitrin Sırası</th>
-                  <th className="p-3 w-36 text-center">Vitrinde Göster</th>
-                  <th className="p-3 w-20 text-center">Düzenle</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredProducts.map((p) => {
-                  const isFeatured = p.is_featured === 1;
-                  return (
-                    <tr
-                      key={p.id}
-                      className={`hover:bg-slate-50/70 transition ${
-                        isFeatured ? 'bg-amber-50/20' : ''
-                      }`}
-                    >
-                      {/* Image */}
-                      <td className="p-3 text-center">
-                        <img
-                          src={p.main_image_url || '/placeholder.jpg'}
-                          alt={p.name}
-                          className="w-12 h-12 object-cover rounded-lg border mx-auto"
-                        />
-                      </td>
-
-                      {/* Name & SKU */}
-                      <td className="p-3">
-                        <div className="font-bold text-slate-900 line-clamp-1">{p.name}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{p.sku}</div>
-                      </td>
-
-                      {/* Category */}
-                      <td className="p-3">
-                        <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md font-semibold text-[11px]">
-                          {p.category_name}
-                        </span>
-                      </td>
-
-                      {/* Price */}
-                      <td className="p-3 font-bold text-blue-950">
-                        {formatCurrency(p.discount_price || p.base_price)} / m
-                      </td>
-
-                      {/* Vitrin Sırası */}
-                      <td className="p-3 text-center">
-                        <input
-                          type="number"
-                          min="0"
-                          value={p.vitrin_order}
-                          onChange={(e) => handleOrderChange(p.id, parseInt(e.target.value) || 0)}
-                          className="w-16 text-center bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-900 focus:bg-white"
-                          title="Vitrindeki sıralama önceliği (Küçük sayılar önce gösterilir)"
-                        />
-                      </td>
-
-                      {/* Vitrinde Göster Switch */}
-                      <td className="p-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleShowcase(p)}
-                          disabled={togglingId === p.id}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black transition ${
-                            isFeatured
-                              ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-xs ring-2 ring-amber-400/30'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200'
-                          }`}
-                        >
-                          {togglingId === p.id ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          ) : isFeatured ? (
-                            <Eye className="w-3.5 h-3.5 text-slate-950" />
-                          ) : (
-                            <EyeOff className="w-3.5 h-3.5 text-slate-400" />
-                          )}
-                          <span>{isFeatured ? 'Vitrinde Açık' : 'Vitrinde Kapalı'}</span>
-                        </button>
-                      </td>
-
-                      {/* Edit Button */}
-                      <td className="p-3 text-center">
-                        <Link
-                          href={`/admin/urunler/${p.id}`}
-                          className="p-1.5 inline-block text-slate-400 hover:text-blue-900 transition"
-                          title="Ürünü Düzenle"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -110,30 +110,40 @@ export default function AdminOrdersManagementPage() {
     return `${day}.${month}.${year} ${hours}:${mins}`;
   };
 
-  // Action: Print single order & mark as 'Yazdırıldı'
-  const handlePrintOrder = async (order: any) => {
-    try {
-      await fetch(`/api/admin/orders/${order.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ print_status: 'Yazdırıldı' }),
-      });
-    } catch (err) {}
-
-    window.open(`/admin/siparisler/${order.id}`, '_blank');
-    fetchOrders();
-  };
-
-  // Action: Bulk Print selected orders & mark as 'Yazdırıldı'
-  const handleBulkPrint = () => {
-    if (selectedIds.length === 0) return;
-    window.open(`/admin/siparisler/toplu-yazdir?ids=${selectedIds.join(',')}`, '_blank');
-    // Refresh list to update print_status badges
-    setTimeout(() => {
-      fetchOrders();
+  // Yazdırma: fiş, sayfadan ayrılmadan görünmez bir çerçevede hazırlanır ve yazdırma penceresi
+  // doğrudan açılır. Yazdırılan siparişler otomatik "Yazdırıldı / Kesimde" olarak işaretlenir.
+  const [printingIds, setPrintingIds] = useState<string[]>([]);
+  const printOrders = (ids: string[]) => {
+    if (ids.length === 0 || printingIds.length > 0) return;
+    setPrintingIds(ids);
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    frame.src = `/admin/siparisler/toplu-yazdir?ids=${encodeURIComponent(ids.join(','))}&auto=1`;
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      window.removeEventListener('message', onMessage);
+      setTimeout(() => frame.remove(), 500);
+      setPrintingIds([]);
       setSelectedIds([]);
-    }, 1000);
+      fetchOrders();
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.contentWindow) return;
+      if (e.data?.type === 'bkd-print-done') cleanup();
+    };
+    window.addEventListener('message', onMessage);
+    document.body.appendChild(frame);
+    setTimeout(cleanup, 120000); // güvenlik: 2 dk sonra temizle
   };
+
+  // Action: Print single order
+  const handlePrintOrder = (order: any) => printOrders([order.id]);
+
+  // Action: Bulk Print selected orders
+  const handleBulkPrint = () => printOrders(selectedIds);
 
   // Action: Toggle select all
   const handleSelectAll = (checked: boolean) => {
@@ -269,6 +279,12 @@ export default function AdminOrdersManagementPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
+      {printingIds.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xl flex items-center gap-2">
+          <Printer className="w-4 h-4 animate-pulse" /> {printingIds.length} sipariş fişi yazdırmaya hazırlanıyor...
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

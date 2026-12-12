@@ -181,6 +181,11 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link href="/kurumsal/iletisim" className="hover:text-white transition">
+                  İletişim
+                </Link>
+              </li>
+              <li>
                 <Link href="/kurumsal/kvkk-aydinlatma-metni" className="hover:text-white transition">
                   KVKK Aydınlatma Metni
                 </Link>

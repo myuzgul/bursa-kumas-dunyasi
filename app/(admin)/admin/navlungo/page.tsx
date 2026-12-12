@@ -263,7 +263,7 @@ export default function AdminNavlungoPage() {
           </table>
         </div>
         <p className="text-[10px] text-slate-500">
-          PTT Kargo&apos;nun Navlungo numarası 14&apos;tür ve Navlungo dokümanına göre kapıda ödeme desteklemez. MNG Kargo&apos;nun numarası hesabınıza göre değişir;
+          PTT Kargo&apos;nun Navlungo numarası 14&apos;tür. MNG Kargo&apos;nun numarası hesabınıza göre değişir;
           &quot;Bağlantıyı Test Et&quot; ile listeden bakıp yazın. Kapıda ödeme olmayan firma seçilirse müşteri ödeme sayfasında kapıda ödemeyi seçemez.
         </p>
         <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-black rounded-xl disabled:opacity-50">

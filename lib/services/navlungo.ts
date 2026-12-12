@@ -29,6 +29,8 @@ export interface NavlungoSettings {
   barcode_type: string;
   carriers: NavlungoCarrier[];
   default_carrier: string;
+  /** PTT Kargo kapıda ödeme düzeltmesi uygulandı mı (eski kayıtlar için) */
+  ptt_cod_v2?: number;
   updated_at?: string;
 }
 
@@ -44,7 +46,7 @@ export const DEFAULT_NAVLUNGO_SETTINGS: NavlungoSettings = {
   barcode_type: 'pdf',
   carriers: [
     { key: 'mng', label: 'MNG Kargo', carrier_id: 0, is_active: 1, cod: 1 },
-    { key: 'ptt', label: 'PTT Kargo', carrier_id: 14, is_active: 1, cod: 0 },
+    { key: 'ptt', label: 'PTT Kargo', carrier_id: 14, is_active: 1, cod: 1 },
   ],
   default_carrier: 'mng',
 };
@@ -57,13 +59,15 @@ const API = {
 export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
   const src: any = db || dbRepo.readCatalog();
   const s = src.navlungo_settings || {};
+  // Eski kayıtlarda PTT Kargo kapıda ödemesiz kaydedilmişti; PTT kapıda ödeme yapıyor
+  const legacyPtt = !s.ptt_cod_v2;
   const carriers: NavlungoCarrier[] = Array.isArray(s.carriers) && s.carriers.length
     ? s.carriers.map((c: any) => ({
         key: String(c.key || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || `k${c.carrier_id}`,
         label: String(c.label || '').trim().slice(0, 60) || 'Kargo',
         carrier_id: Math.max(0, Math.floor(Number(c.carrier_id) || 0)),
         is_active: c.is_active === 0 || c.is_active === false ? 0 : 1,
-        cod: c.cod ? 1 : 0,
+        cod: c.cod ? 1 : legacyPtt && String(c.key) === 'ptt' ? 1 : 0,
       }))
     : DEFAULT_NAVLUNGO_SETTINGS.carriers;
   const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
@@ -79,6 +83,7 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     barcode_type: ['pdf', 'zpl', 'zpl-10'].includes(s.barcode_type) ? s.barcode_type : 'pdf',
     carriers,
     default_carrier: carriers.some((c) => c.key === s.default_carrier) ? s.default_carrier : carriers[0]?.key || '',
+    ptt_cod_v2: 1,
     updated_at: s.updated_at,
   };
 }

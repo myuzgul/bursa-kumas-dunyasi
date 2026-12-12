@@ -19,7 +19,8 @@ export const revalidate = 60; // ISR cache revalidation
 export default function HomePage() {
   const db = dbRepo.readCatalog();
   const showcaseData = getShowcaseData();
-  const showcaseProducts = (showcaseData.products || []).map(slimProductForCard);
+  // Vitrin: açılışta ilk 8 ürün; kalanlar ziyaretçi aşağı kaydırdıkça yüklenir
+  const showcaseProducts = (showcaseData.products || []).slice(0, 8).map(slimProductForCard);
 
   // Anasayfa bannerları (admin > Bannerlar). Hiç banner yoksa klasik giriş alanı gösterilir.
   const liveBanners = getLiveBanners(db).map((b) => ({
@@ -97,7 +98,7 @@ export default function HomePage() {
       {/* 3. FEATURED PRODUCTS SHOWCASE (ÖNE ÇIKAN VİTRİN KUMAŞLARI) */}
       <HomepageShowcase
         initialProducts={showcaseProducts}
-        categories={showcaseData.categories}
+        total={showcaseData.products.length}
         settings={showcaseData.settings}
       />
 

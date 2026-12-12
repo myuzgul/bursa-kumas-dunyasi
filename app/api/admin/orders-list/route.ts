@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { dbRepo } from '@/lib/db/repo';
+import { normalizeOrderAddresses } from '@/lib/utils/turkeyProvinces';
 import { requireAdmin } from '@/lib/auth/adminGuard';
 import { buildProductLookup, enrichOrderItem } from '@/lib/services/orderItemView';
 
@@ -45,6 +46,13 @@ function getIndex(): Index {
   if (cached && mtime && cached.mtime === mtime && cached.size === size) return cached;
 
   const db = dbRepo.read();
+  // Tek seferlik düzeltme: eski siteden gelen "TR34" gibi il kodlarını il adına çevir
+  if (normalizeOrderAddresses(db) > 0) {
+    dbRepo.write(db);
+    const st = fs.statSync(file);
+    mtime = st.mtimeMs;
+    size = st.size;
+  }
   const orders = [...(db.orders || [])]
     .map((o: any) => ({ o, t: orderTime(o) }))
     .sort((a, b) => b.t - a.t || String(b.o.order_number).localeCompare(String(a.o.order_number), 'tr', { numeric: true }))

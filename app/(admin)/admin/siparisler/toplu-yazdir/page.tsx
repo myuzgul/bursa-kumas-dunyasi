@@ -11,6 +11,8 @@ import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 function BulkPrintContent() {
   const searchParams = useSearchParams();
   const idsParam = searchParams.get('ids') || '';
+  // Sipariş listesinden tek tıkla yazdırma: sayfa görünmez çerçevede açılır ve kendiliğinden yazdırır
+  const autoPrint = searchParams.get('auto') === '1';
   const orderIds = idsParam ? idsParam.split(',').filter(Boolean) : [];
 
   const [orders, setOrders] = useState<any[]>([]);
@@ -54,6 +56,39 @@ function BulkPrintContent() {
   const handlePrint = () => {
     window.print();
   };
+
+  useEffect(() => {
+    if (!autoPrint || loading) return;
+    const notify = (msg: string) => {
+      try {
+        window.parent?.postMessage({ type: msg }, window.location.origin);
+      } catch {
+        // yok sayılır
+      }
+    };
+    if (orders.length === 0) {
+      notify('bkd-print-done');
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      notify('bkd-print-done');
+    };
+    window.addEventListener('afterprint', finish);
+    // Ürün görsellerinin yüklenmesini bekle (en fazla 4 sn), sonra yazdır
+    const imgs = Array.from(document.images);
+    Promise.race([
+      Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })))),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]).then(() => {
+      notify('bkd-print-ready');
+      window.print();
+      setTimeout(finish, 1500);
+    });
+    return () => window.removeEventListener('afterprint', finish);
+  }, [autoPrint, loading, orders.length]);
 
   if (loading) {
     return <div className="p-8 text-center text-xs text-slate-500">Toplu siparişler yükleniyor...</div>;
@@ -286,20 +321,6 @@ function BulkPrintContent() {
                 </div>
               </div>
 
-              {/* Quality Control & Staff Signatures */}
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-300 text-xs text-center">
-                <div className="border border-dashed border-slate-300 p-2.5 rounded-xl space-y-2">
-                  <div className="font-bold text-slate-700 text-[11px]">Kesim Masası Kontrol & İmza</div>
-                  <div className="text-[10px] text-slate-400">Metraj lazerle kontrol edilerek kesildi.</div>
-                  <div className="h-4" />
-                </div>
-
-                <div className="border border-dashed border-slate-300 p-2.5 rounded-xl space-y-2">
-                  <div className="font-bold text-slate-700 text-[11px]">Paketleme & Kargo Teslim</div>
-                  <div className="text-[10px] text-slate-400">Kargo firmasına sağlam teslim edildi.</div>
-                  <div className="h-4" />
-                </div>
-              </div>
             </div>
           );
         })}

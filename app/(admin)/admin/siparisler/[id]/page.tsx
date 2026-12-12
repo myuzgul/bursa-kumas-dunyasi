@@ -607,20 +607,6 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
 
-          {/* Quality Control & Staff Signatures */}
-          <div className="grid grid-cols-2 gap-8 pt-8 border-t border-slate-300 text-xs text-center">
-            <div className="border border-dashed border-slate-300 p-4 rounded-xl space-y-4">
-              <div className="font-bold text-slate-700">Kesim Masası Kontrol & İmza</div>
-              <div className="text-[10px] text-slate-400">Metraj lazerle kontrol edilmiştir.</div>
-              <div className="h-6" />
-            </div>
-
-            <div className="border border-dashed border-slate-300 p-4 rounded-xl space-y-4">
-              <div className="font-bold text-slate-700">Paketleme & Sevkiyat Kontrol</div>
-              <div className="text-[10px] text-slate-400">Kargo firmasına teslim edildi.</div>
-              <div className="h-6" />
-            </div>
-          </div>
         </div>
       );
     })()}

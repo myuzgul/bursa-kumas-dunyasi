@@ -85,16 +85,16 @@ export function getShowcaseData() {
     };
   }
 
-  // Get all active featured products
+  // Vitrindeki aktif ve STOKTA OLAN ürünler (stokta olmayanlar vitrinde hiç görünmez)
   const featured = (db.products || [])
-    .filter((p: any) => p.is_active === 1 && (p.is_featured === 1 || p.is_featured === true))
+    .filter((p: any) => p.is_active === 1 && p.is_archived !== 1 && (p.is_featured === 1 || p.is_featured === true) && isInStock(p))
     .sort((a: any, b: any) => {
       const orderA = a.vitrin_order !== undefined ? Number(a.vitrin_order) : 999;
       const orderB = b.vitrin_order !== undefined ? Number(b.vitrin_order) : 999;
       if (orderA !== orderB) return orderA - orderB;
       return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
     })
-    .slice(0, settings.max_items || 24);
+    .slice(0, 1000);
 
   // Group by categories and get counts
   const categoryMap = new Map<string, { id: string; name: string; slug: string; count: number }>();
@@ -122,4 +122,59 @@ export function getShowcaseData() {
     categories: categoryList,
     products: featured,
   };
+}
+
+
+/** Ürün satışa açık stokta mı? (Ürün kartındaki "Stokta yok" kuralıyla aynı) */
+export function isInStock(p: any): boolean {
+  if (!p) return false;
+  if (p.stock_status === 'outofstock') return false;
+  const tracked = p.track_stock === 1 || (p.stock_meter !== null && p.stock_meter !== undefined && p.track_stock !== 0);
+  if (tracked && Number(p.stock_meter || 0) <= 0) return false;
+  return true;
+}
+
+/**
+ * Vitrini tek seferde kaydeder: verilen sıradaki ürünler vitrine alınır (vitrin_order = sıra),
+ * listede olmayanlar vitrinden çıkarılır. Ayarlar da aynı yazımda güncellenir.
+ */
+export function saveShowcase(input: { productIds?: string[]; settings?: Partial<ShowcaseSettings> }) {
+  const db = dbRepo.read();
+  if (input.settings) {
+    const current = { ...defaultShowcaseSettings, ...(db.showcase_settings || {}) };
+    const s = input.settings;
+    db.showcase_settings = {
+      ...current,
+      title: s.title !== undefined ? String(s.title).slice(0, 120) : current.title,
+      subtitle: s.subtitle !== undefined ? String(s.subtitle).slice(0, 300) : current.subtitle,
+      badge_suffix: s.badge_suffix !== undefined ? String(s.badge_suffix).slice(0, 30) : current.badge_suffix,
+      show_model_count: s.show_model_count !== undefined ? (s.show_model_count ? 1 : 0) : current.show_model_count,
+      is_active: s.is_active !== undefined ? (s.is_active ? 1 : 0) : current.is_active,
+      max_items: 1000,
+    };
+  }
+  if (Array.isArray(input.productIds)) {
+    const order = new Map<string, number>();
+    input.productIds.forEach((id, i) => {
+      if (!order.has(String(id))) order.set(String(id), i + 1);
+    });
+    const now = new Date().toISOString();
+    for (const p of db.products || []) {
+      const idx = order.get(p.id);
+      const wasFeatured = p.is_featured === 1 || p.is_featured === true;
+      if (idx !== undefined) {
+        if (!wasFeatured || Number(p.vitrin_order) !== idx) {
+          p.is_featured = 1;
+          p.vitrin_order = idx;
+          p.updated_at = now;
+        }
+      } else if (wasFeatured) {
+        p.is_featured = 0;
+        p.vitrin_order = 0;
+        p.updated_at = now;
+      }
+    }
+  }
+  dbRepo.write(db);
+  return getShowcaseSettings();
 }

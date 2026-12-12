@@ -44,6 +44,18 @@ export async function POST(req: NextRequest) {
       client_user_agent: clientUserAgent,
     };
 
+    // Pixel çerezleri: tarayıcı ve sunucu olaylarının aynı kişiye eşlenmesi (eşleşme kalitesi) için
+    const fbp = req.cookies.get('_fbp')?.value;
+    let fbc = req.cookies.get('_fbc')?.value;
+    if (!fbc && event_source_url) {
+      try {
+        const fbclid = new URL(event_source_url).searchParams.get('fbclid');
+        if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
+      } catch {}
+    }
+    if (fbp) payloadUserData.fbp = fbp;
+    if (fbc) payloadUserData.fbc = fbc;
+
     if (user_data.email) payloadUserData.em = [hashSha256(user_data.email)];
     if (user_data.phone) {
       // Normalize phone: remove non-digits

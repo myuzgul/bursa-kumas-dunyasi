@@ -173,7 +173,7 @@ function localWebpPath(url: string) {
   return { src, out: path.join(UPLOADS_DIR, outRel), url: `/uploads/${outRel.split(path.sep).join('/')}` };
 }
 
-function remoteWebpPath(url: string) {
+export function remoteWebpPath(url: string) {
   const u = new URL(url);
   const rel = decodeURIComponent(u.pathname.replace(/^\/wp-content\/uploads\//, ''));
   const dir = path.posix.dirname(rel).replace(/[^0-9A-Za-z/_-]/g, '');

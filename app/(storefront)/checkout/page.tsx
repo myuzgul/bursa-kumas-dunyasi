@@ -10,6 +10,7 @@ import {
   CheckCircle2, AlertCircle, ShoppingBag, ArrowLeft, Copy, Check, Info, Tag, Gift, Scissors
 } from 'lucide-react';
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
+import { metaItemId } from '@/lib/analytics/metaIds';
 import { useCartQuote, fetchCartQuote } from '@/components/storefront/useCartQuote';
 import { OutletOfferCard, resetOutletSession, type OutletSelection } from '@/components/storefront/OutletOfferCard';
 import { liveTrack, getVisitorId } from '@/lib/analytics/liveClient';
@@ -228,9 +229,10 @@ export default function CheckoutPage() {
   // Track Meta Pixel / CAPI InitiateCheckout event
   useEffect(() => {
     if (items.length > 0) {
-      const contentIds = items.map((it: any) => String(it.sku || it.productId || it.id || ''));
+      // Katalogla aynı kimlikler (varyasyon varsa varyasyon numarası)
+      const contentIds = items.map((it: any) => metaItemId(it.productId || it.id, it.variantId));
       const contents = items.map((it: any) => ({
-        id: String(it.sku || it.productId || it.id || ''),
+        id: metaItemId(it.productId || it.id, it.variantId),
         quantity: Number(it.meter || it.meterQuantity || 1),
         item_price: Number(it.pricePerMeter || it.unitPrice || 0),
         name: it.name || 'Kumaş',

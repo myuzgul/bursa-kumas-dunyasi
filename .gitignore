@@ -37,3 +37,4 @@ next-env.d.ts
 
 # WebP dönüştürücünün sunucuda oluşturduğu görseller (eski siteden indirilenler)
 /public/uploads/wc/
+/public/uploads/_jpg/

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { 
   LayoutDashboard, ShoppingCart, Package, BarChart3, 
   Percent, Sliders, FileText, Bell, ExternalLink, ShieldAlert, Users, Layers, Award, MessageSquare, Truck, CreditCard, Sparkles, Receipt, RefreshCw,
-  Ticket, Gift, Scissors, Activity, LayoutList, Image as ImageIcon, Wallet, ImageDown
+  Ticket, Gift, Scissors, Activity, Image as ImageIcon, Wallet
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 
@@ -52,15 +52,6 @@ export default function AdminLayout({
               <span>Ana Sayfa Vitrini</span>
             </Link>
 
-            {/* A - Anasayfa Ürün Bölümleri */}
-            <Link
-              href="/admin/anasayfa-bolumleri"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
-            >
-              <LayoutList className="w-4 h-4 text-sky-400" />
-              <span>Anasayfa Bölümleri</span>
-            </Link>
-
             {/* A - Anasayfa Bannerları */}
             <Link
               href="/admin/bannerlar"
@@ -86,15 +77,6 @@ export default function AdminLayout({
             >
               <Activity className="w-4 h-4 text-emerald-400" />
               <span>Canlı Sepet İstatistik</span>
-            </Link>
-
-            {/* G - Görsel Optimizasyonu */}
-            <Link
-              href="/admin/gorsel-optimizasyon"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
-            >
-              <ImageDown className="w-4 h-4 text-sky-400" />
-              <span>Görselleri WebP'ye Çevir</span>
             </Link>
 
             {/* N - Navlungo Kargo */}

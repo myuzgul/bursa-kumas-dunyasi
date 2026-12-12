@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
-import { createParkBulutInvoice } from '@/lib/services/invoice';
+import { createParkBulutInvoice, buildInvoicePayloadFromOrder } from '@/lib/services/invoice';
 import { logAuditAction } from '@/lib/services/auditLogger';
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -33,43 +33,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     const items = db.order_items?.filter((i: any) => i.order_id === order.id) || [];
-    const billing = typeof order.billing_address === 'string'
-      ? JSON.parse(order.billing_address)
-      : (order.billing_address || order.shipping_address);
-
-    const isCorporate = Boolean(billing?.isCorporate || billing?.companyName || billing?.taxNumber?.length === 10);
-    const addressStr = typeof billing === 'object'
-      ? `${billing.addressLine || ''} ${billing.district || ''} / ${billing.city || ''}`
-      : String(billing);
-
-    const result = await createParkBulutInvoice({
-      orderId: order.id,
-      orderNumber: order.order_number,
-      customerName: billing?.fullName || order.customer_name,
-      customerEmail: order.customer_email,
-      customerPhone: billing?.phone || order.customer_phone,
-      isCorporate,
-      companyName: billing?.companyName,
-      taxNumber: billing?.taxNumber,
-      taxOffice: billing?.taxOffice,
-      address: addressStr,
-      city: typeof billing === 'object' ? billing.city : 'Bursa',
-      district: typeof billing === 'object' ? billing.district : '',
-      subtotal: order.subtotal,
-      taxTotal: order.tax_total,
-      grandTotal: order.grand_total,
-      discountTotal: order.discount_total,
-      shippingTotal: order.shipping_total,
-      paymentMethod: order.payment_method,
-      items: items.map((it: any) => ({
-        name: it.product_name + (it.variant_title ? ` (${it.variant_title})` : ''),
-        meter: it.meter_quantity,
-        unitPrice: it.unit_price,
-        totalPrice: it.total_price,
-        taxRate: 10,
-        sku: it.product_sku,
-      })),
-    });
+    const result = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, items));
 
     logAuditAction({
       adminEmail: 'admin@bursakumasdunyasi.com',

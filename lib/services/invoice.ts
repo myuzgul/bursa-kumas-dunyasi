@@ -213,14 +213,15 @@ export async function createParkBulutInvoice(payload: CreateInvoicePayload): Pro
           email: payload.customerEmail,
           phone: payload.customerPhone,
           address: payload.address,
-          city: payload.city || 'Bursa',
+          district: payload.district || '',
+          city: payload.city || '',
           country: 'Türkiye',
         },
         lines: payload.items.map((it) => ({
           name: it.name,
           sku: it.sku || 'KMS-001',
           quantity: it.meter,
-          unit: 'C62', // UBL-TR code for Metre
+          unit: 'MTR', // UBL-TR birim kodu: Metre
           unitPrice: it.unitPrice,
           taxRate: it.taxRate ?? settings.default_vat_rate,
           totalPrice: it.totalPrice,
@@ -300,5 +301,51 @@ export async function createParkBulutInvoice(payload: CreateInvoicePayload): Pro
     issuedAt,
     message: `${payload.orderNumber} nolu sipariş için Park Bulut ${invoiceType === 'TICARIFATURA' ? 'E-Fatura' : 'E-Arşiv Fatura'} (#${invoiceNumber}) başarıyla düzenlendi.`,
     rawResponse: apiResponseData,
+  };
+}
+
+
+/**
+ * Siparişten fatura bilgisini hazırlar. Fatura adresi (farklı fatura adresi seçildiyse o),
+ * kurumsal bilgiler (unvan, vergi no, vergi dairesi) ve sipariş kalemleri buradan alınır.
+ * Hem elle "Fatura Kes" hem de otomatik fatura bu fonksiyonu kullanır.
+ */
+export function buildInvoicePayloadFromOrder(order: any, items: any[]): CreateInvoicePayload {
+  const parse = (v: any) => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return { addressLine: v }; } })() : v);
+  const shipping = parse(order.shipping_address) || {};
+  const billing = parse(order.billing_address) || shipping;
+  const corp = billing.companyName ? billing : shipping;
+  const taxNumber = String(corp.taxNumber || '').replace(/\D/g, '');
+  const isCorporate = Boolean(corp.isCorporate || corp.companyName || taxNumber.length === 10);
+  return {
+    orderId: order.id,
+    orderNumber: order.order_number,
+    customerName: billing.fullName || order.customer_name,
+    customerEmail: order.customer_email,
+    customerPhone: billing.phone || order.customer_phone,
+    isCorporate,
+    companyName: isCorporate ? corp.companyName || billing.fullName || order.customer_name : undefined,
+    taxNumber: taxNumber || undefined,
+    taxOffice: isCorporate ? corp.taxOffice || '' : undefined,
+    address: [billing.addressLine, billing.district && billing.city ? `${billing.district} / ${billing.city}` : billing.city || billing.district]
+      .filter(Boolean)
+      .join(' '),
+    city: billing.city || '',
+    district: billing.district || '',
+    subtotal: order.subtotal,
+    taxTotal: order.tax_total,
+    grandTotal: order.grand_total,
+    discountTotal: (Number(order.discount_total) || 0) + (Number(order.payment_discount) || 0),
+    shippingTotal: order.shipping_total,
+    paymentMethod: order.payment_method,
+    items: items.map((it: any) => ({
+      name: (it.product_name || it.name || 'Kumaş') + (it.variant_title ? ` (${it.variant_title})` : ''),
+      meter: Number(it.meter_quantity) || 1,
+      unitPrice: Number(it.unit_price) || 0,
+      totalPrice: Number(it.total_price) || 0,
+      // KDV oranı fatura ayarlarındaki varsayılan orandan alınır (kumaş: %10)
+      taxRate: undefined,
+      sku: it.product_sku || it.sku || '',
+    })),
   };
 }

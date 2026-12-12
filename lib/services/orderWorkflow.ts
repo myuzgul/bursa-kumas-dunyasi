@@ -6,7 +6,7 @@ import { onOrderCreated } from './liveStats';
 import { getCostMap } from './productCosts';
 import { sendEmailNotification, sendSmsNotification } from './notifications';
 import { getPublicCarriers, codTypeFor } from './navlungo';
-import { createParkBulutInvoice } from './invoice';
+import { createParkBulutInvoice, buildInvoicePayloadFromOrder } from './invoice';
 
 export interface CheckoutCustomerData {
   fullName: string;
@@ -420,18 +420,8 @@ export async function updateOrderStatus(orderId: string, newStatus: string, admi
 
   // If status changed to Hazirlaniyor / Cikti_Alindi / Fatura
   if (newStatus === 'Cikti_Alindi' && order.invoice_status !== 'created') {
-    const invoice = await createParkBulutInvoice({
-      orderNumber: order.order_number,
-      customerName: order.customer_name,
-      customerEmail: order.customer_email,
-      customerPhone: order.customer_phone,
-      isCorporate: false,
-      address: typeof order.shipping_address === 'object' ? order.shipping_address.addressLine : order.shipping_address,
-      subtotal: order.subtotal,
-      taxTotal: order.tax_total,
-      grandTotal: order.grand_total,
-      items: [],
-    });
+    const orderItems = (db.order_items || []).filter((it: any) => it.order_id === order.id);
+    const invoice = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, orderItems));
     order.invoice_status = invoice.status;
     order.invoice_number = invoice.invoiceNumber;
   }

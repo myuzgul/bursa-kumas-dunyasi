@@ -8,6 +8,7 @@ import { ProductCard } from './ProductCard';
 import { useCart } from './CartContext';
 import { formatCurrency } from '@/lib/services/meterEngine';
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
+import { metaProductId, metaItemId, metaVariantId, wpSlug } from '@/lib/analytics/metaIds';
 import { 
   ShoppingBag, Zap, ShieldCheck, Truck, RotateCcw, 
   MessageSquare, Star, MessageCircle, Scissors, Award, Sparkles,
@@ -37,6 +38,24 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
   const [selectedVariant, setSelectedVariant] = useState<any>(
     variants && variants.length > 0 ? variants[0] : null
   );
+
+  // Reklam / katalog linkinden gelen renk seçimi: ?v=10314 (katalog) veya ?renk=13-pudra (eski site linki)
+  useEffect(() => {
+    if (!variants || variants.length === 0 || typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const vParam = sp.get('v');
+    const renk = sp.get('renk');
+    let match: any = null;
+    if (vParam) match = variants.find((x: any) => metaVariantId(x.id) === vParam || x.id === vParam);
+    if (!match && renk) {
+      const want = wpSlug(renk);
+      match =
+        variants.find((x: any) => wpSlug(x.title) === want) ||
+        variants.find((x: any) => wpSlug(x.title).endsWith(want) || want.endsWith(wpSlug(x.title)));
+    }
+    if (match) setSelectedVariant(match);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   const [meter, setMeter] = useState<number>(product.min_order_meter || 1.0);
   const [activeTab, setActiveTab] = useState<'desc' | 'reviews'>('desc');
@@ -111,13 +130,15 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
   // Track Meta Pixel / CAPI ViewContent on product view
   useEffect(() => {
     if (product) {
-      const activeSku = selectedVariant?.sku || product.sku || product.id;
+      // Eski mağazayla ve katalogla aynı kimlik: varyasyonlu üründe ana ürün numarası (product_group)
+      const hasVariants = Array.isArray(variants) && variants.length > 0;
+      const activeSku = metaProductId(product.id);
       const catName = category?.name || 'Döşemelik ve Perdelik Kumaş';
       trackStorefrontEvent('ViewContent', {
         content_name: product.name,
         content_category: catName,
         content_ids: [String(activeSku)],
-        content_type: 'product',
+        content_type: hasVariants ? 'product_group' : 'product',
         value: unitPrice,
         currency: 'TRY',
         contents: [{
@@ -129,7 +150,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
         }],
       });
     }
-  }, [product.id, selectedVariant?.id]);
+  }, [product.id]);
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -139,6 +160,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     }
 
     const activeSku = selectedVariant?.sku || product.sku || product.id;
+    const metaId = metaItemId(product.id, selectedVariant?.id);
     const catName = category?.name || 'Döşemelik ve Perdelik Kumaş';
 
     addItem({
@@ -157,12 +179,12 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     trackStorefrontEvent('AddToCart', {
       content_name: product.name,
       content_category: catName,
-      content_ids: [String(activeSku)],
+      content_ids: [metaId],
       content_type: 'product',
       value: Number((unitPrice * meter).toFixed(2)),
       currency: 'TRY',
       contents: [{
-        id: String(activeSku),
+        id: metaId,
         quantity: meter,
         item_price: unitPrice,
         name: product.name,
