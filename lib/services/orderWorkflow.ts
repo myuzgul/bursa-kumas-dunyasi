@@ -3,6 +3,7 @@ import { computePromotions, recordPromotionUsage, releasePromotionUsage } from '
 import { computeOrderTotals } from './cartQuote';
 import { resolveAcceptedOutlet, buildOutletOrderLine, commitOutletSale, releaseOutletSale } from './outlet';
 import { onOrderCreated } from './liveStats';
+import { getCostMap } from './productCosts';
 import { sendEmailNotification, sendSmsNotification } from './notifications';
 import { createYurticiShipment } from './shipping';
 import { createParkBulutInvoice } from './invoice';
@@ -90,6 +91,7 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
   // 1. Verify products & stock server-side
   let calculatedSubtotal = 0;
   const orderItemsData: any[] = [];
+  const costMap = getCostMap(db);
 
   for (const item of params.items) {
     const product = db.products.find((p: any) => p.id === item.productId && p.is_active === 1);
@@ -154,6 +156,8 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
       meter_quantity: item.meterQuantity,
       unit_price: unitPrice,
       total_price: itemTotal,
+      // Kâr raporu için o anki alış fiyatı (sonradan değişse de bu sipariş doğru hesaplanır)
+      unit_cost: costMap.has(product.id) ? costMap.get(product.id) : null,
     });
   }
 

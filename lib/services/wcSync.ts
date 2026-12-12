@@ -244,6 +244,7 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         has_variants: isVariable ? 1 : 0,
         main_image_url: mainImageUrl,
         images: images.length > 0 ? images : [mainImageUrl],
+        youtube_url: existing?.youtube_url || '',
         wc_synced_at: new Date().toISOString(),
         badge_ids: existing?.badge_ids || (p.featured ? ['badge-cok-satan'] : []),
         is_active: 1,
@@ -480,8 +481,13 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
             product_name: it.name || 'Kumaş',
             sku: it.sku || `BKD-${it.product_id}`,
             meter_quantity: Number(it.quantity || 1),
-            unit_price: Number(it.price || 0),
-            total_price: Number(it.total || 0),
+            // Raporlarla uyumlu olsun diye satır tutarı KDV dahil tutulur (sitedeki siparişlerle aynı)
+            unit_price: Number(it.quantity) > 0
+              ? Number(((Number(it.total || 0) + Number(it.total_tax || 0)) / Number(it.quantity)).toFixed(4))
+              : Number(it.price || 0),
+            total_price: Number((Number(it.total || 0) + Number(it.total_tax || 0)).toFixed(2)),
+            net_total: Number(it.total || 0),
+            line_tax: Number(it.total_tax || 0),
             tax_rate: 20,
             image_url: it.image?.src || '/placeholder.jpg',
             created_at: o.date_created || new Date().toISOString(),

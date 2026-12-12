@@ -1,10 +1,25 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Maximize2, Play } from 'lucide-react';
+import { youtubeEmbedUrl } from '@/lib/utils/youtube';
+
+// Görsel yüklenemezse gösterilecek nötr yer tutucu (sayfa bozulmaz)
+const IMG_FALLBACK =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect width="300" height="400" fill="#f1f5f9"/><path d="M110 170h80v60h-80z" fill="none" stroke="#cbd5e1" stroke-width="6"/><circle cx="130" cy="190" r="8" fill="#cbd5e1"/></svg>'
+  );
+
+const handleImgError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const img = e.currentTarget;
+  if (img.dataset.fallback === '1') return;
+  img.dataset.fallback = '1';
+  img.src = IMG_FALLBACK;
+};
 
 interface FabricZoomGalleryProps {
-  images: Array<{ id: string; image_url: string; alt_text?: string }>;
+  images: Array<{ id: string; image_url: string; alt_text?: string; video_id?: string }>;
   productName: string;
 }
 
@@ -15,6 +30,12 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  // Video yalnızca tıklanınca yüklenir (sayfa hızını korur)
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    setIsPlaying(false);
+  }, [currentIndex]);
 
   // Swipe handling for touch devices
   const touchStartX = useRef<number | null>(null);
@@ -70,21 +91,44 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
   };
 
   const currentImage = imageList[currentIndex] || imageList[0];
+  const isVideo = Boolean(currentImage.video_id);
 
   return (
     <div className="flex flex-col w-full">
       {/* 1. MAIN LARGE IMAGE (Exact 3:4 portrait like screenshot) */}
       <div 
-        onClick={() => setIsLightboxOpen(true)}
-        className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 cursor-zoom-in group shadow-sm select-none"
+        onClick={() => (isVideo ? setIsPlaying(true) : setIsLightboxOpen(true))}
+        className={`relative w-full aspect-[3/4] rounded-2xl overflow-hidden border border-slate-200 group shadow-sm select-none ${
+          isVideo ? 'bg-slate-950 cursor-pointer' : 'bg-slate-100 cursor-zoom-in'
+        }`}
       >
-        <img
-          src={currentImage.image_url}
-          alt={currentImage.alt_text || productName}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.01]"
-        />
+        {isVideo && isPlaying ? (
+          <iframe
+            src={youtubeEmbedUrl(currentImage.video_id as string)}
+            title={currentImage.alt_text || `${productName} videosu`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            className="absolute inset-0 w-full h-full border-0"
+          />
+        ) : (
+          <img
+            src={currentImage.image_url}
+            alt={currentImage.alt_text || productName}
+            onError={handleImgError}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        )}
+
+        {isVideo && !isPlaying && (
+          <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <span className="w-16 h-16 rounded-full bg-red-600/95 shadow-xl flex items-center justify-center">
+              <Play className="w-7 h-7 text-white fill-white ml-1" />
+            </span>
+          </span>
+        )}
 
         {/* Maximize / Expand Button on Bottom Right (Exact same as screenshot) */}
+        {!isVideo && (
         <button
           type="button"
           onClick={(e) => {
@@ -96,6 +140,7 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
         >
           <Maximize2 className="w-4 h-4" />
         </button>
+        )}
 
         {imageList.length > 1 && (
           <div className="absolute top-3 right-3 bg-slate-900/60 text-white text-[11px] font-mono px-2.5 py-1 rounded-full pointer-events-none backdrop-blur-md z-10">
@@ -121,8 +166,16 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
               <img
                 src={img.image_url}
                 alt={`${productName} thumbnail ${idx + 1}`}
+                onError={handleImgError}
                 className="w-full h-full object-cover"
               />
+              {img.video_id && (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                  <span className="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center">
+                    <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
+                  </span>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -173,11 +226,23 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
             )}
 
             <div className="relative max-w-full max-h-full flex items-center justify-center">
-              <img
-                src={currentImage.image_url}
-                alt={currentImage.alt_text || productName}
-                className="max-h-[80vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl transition-all duration-200"
-              />
+              {isVideo ? (
+                <iframe
+                  key={currentImage.video_id}
+                  src={youtubeEmbedUrl(currentImage.video_id as string)}
+                  title={currentImage.alt_text || `${productName} videosu`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="w-[92vw] max-w-4xl aspect-video max-h-[80vh] rounded-2xl shadow-2xl border-0 bg-black"
+                />
+              ) : (
+                <img
+                  src={currentImage.image_url}
+                  alt={currentImage.alt_text || productName}
+                  onError={handleImgError}
+                  className="max-h-[80vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl transition-all duration-200"
+                />
+              )}
             </div>
 
             {imageList.length > 1 && (
@@ -203,7 +268,7 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
                   key={img.id || idx}
                   type="button"
                   onClick={() => setCurrentIndex(idx)}
-                  className={`w-14 h-16 sm:w-16 sm:h-20 rounded-xl overflow-hidden border-2 transition flex-shrink-0 bg-slate-900 ${
+                  className={`relative w-14 h-16 sm:w-16 sm:h-20 rounded-xl overflow-hidden border-2 transition flex-shrink-0 bg-slate-900 ${
                     currentIndex === idx
                       ? 'border-blue-500 scale-105 ring-2 ring-blue-500/40'
                       : 'border-slate-700 opacity-60 hover:opacity-100'
@@ -212,8 +277,14 @@ export const FabricZoomGallery: React.FC<FabricZoomGalleryProps> = ({ images, pr
                   <img
                     src={img.image_url}
                     alt={`${productName} thumb ${idx + 1}`}
+                    onError={handleImgError}
                     className="w-full h-full object-cover"
                   />
+                  {img.video_id && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                      <Play className="w-4 h-4 text-white fill-white" />
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

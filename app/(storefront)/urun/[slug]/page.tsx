@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { dbRepo } from '@/lib/db/repo';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/utils/seo';
+import { parseYoutubeId, youtubeThumbnail } from '@/lib/utils/youtube';
 
 interface ProductPageProps {
   params: { slug: string };
@@ -44,7 +45,7 @@ export default function ProductPage({ params }: ProductPageProps) {
   const relatedProducts = shuffledProducts.slice(0, 4);
 
   // Compile all images from product.images (array), db.product_images, and main_image_url
-  let allImages: Array<{ id: string; image_url: string; alt_text?: string }> = [];
+  let allImages: Array<{ id: string; image_url: string; alt_text?: string; video_id?: string }> = [];
   if (Array.isArray(product.images) && product.images.length > 0) {
     allImages = product.images.map((img: any, idx: number) => ({
       id: typeof img === 'object' && img.id ? img.id : `img-${idx}`,
@@ -59,6 +60,21 @@ export default function ProductPage({ params }: ProductPageProps) {
     }));
   } else if (product.main_image_url) {
     allImages = [{ id: 'main', image_url: product.main_image_url, alt_text: product.name }];
+  }
+
+  // YouTube videosu varsa galeride 2. sıraya yerleştirilir (kapak fotoğrafı ilk sırada kalır)
+  const videoId = parseYoutubeId(product.youtube_url);
+  if (videoId) {
+    const base = allImages.length > 0
+      ? allImages
+      : (product.main_image_url ? [{ id: 'main', image_url: product.main_image_url, alt_text: product.name }] : []);
+    const videoItem = {
+      id: `yt-${videoId}`,
+      image_url: youtubeThumbnail(videoId),
+      alt_text: `${product.name} videosu`,
+      video_id: videoId,
+    };
+    allImages = [...base.slice(0, 1), videoItem, ...base.slice(1)];
   }
 
   const productSchema = getProductSchema(product, reviews);

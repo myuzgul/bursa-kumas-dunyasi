@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ProductCard } from './ProductCard';
 import { Package } from 'lucide-react';
 
@@ -36,6 +36,29 @@ export const HomepageShowcase: React.FC<HomepageShowcaseProps> = ({
 
   // Vitrin yalnızca tek tek vitrine eklenen ürünlerden oluşur (kategori sekmesi yok)
   const filteredProducts = initialProducts;
+
+  // Sayfa hızlı açılsın diye ürünler parça parça gösterilir; aşağı inildikçe sıradakiler eklenir
+  const STEP = 12;
+  const [visibleCount, setVisibleCount] = useState(STEP);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const hasMore = visibleCount < filteredProducts.length;
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisibleCount(filteredProducts.length);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([en]) => {
+        if (en.isIntersecting) setVisibleCount((c) => c + STEP);
+      },
+      { rootMargin: '500px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, visibleCount, filteredProducts.length]);
 
   if (settings.is_active === 0 || totalCount === 0) {
     return null;
@@ -73,11 +96,12 @@ export const HomepageShowcase: React.FC<HomepageShowcaseProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6 animate-in fade-in duration-300">
-          {filteredProducts.map((product) => (
+          {filteredProducts.slice(0, visibleCount).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
+      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px" />}
     </section>
   );
 };

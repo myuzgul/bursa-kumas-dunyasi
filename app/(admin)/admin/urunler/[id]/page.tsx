@@ -10,6 +10,8 @@ import {
   History, ExternalLink, RefreshCw
 } from 'lucide-react';
 import { CategoryMultiSelect } from '@/components/admin/CategoryMultiSelect';
+import { ProductVideoField } from '@/components/admin/ProductVideoField';
+import { ProductCostField, saveProductCost } from '@/components/admin/ProductCostField';
 
 export default function AdminEditProductPage() {
   const router = useRouter();
@@ -58,7 +60,12 @@ export default function AdminEditProductPage() {
     vitrin_order: '0',
     meta_title: '',
     meta_description: '',
+    youtube_url: '',
   });
+
+  // Alış fiyatı (maliyet) – müşteriye asla gönderilmez, ayrı ve korumalı tutulur
+  const [costPrice, setCostPrice] = useState('');
+  const [costLoaded, setCostLoaded] = useState('');
 
   // Attribute & Variation Matrix
   const [attributesList, setAttributesList] = useState<Array<{ name: string; values: string[] }>>([]);
@@ -100,6 +107,7 @@ export default function AdminEditProductPage() {
           vitrin_order: String(p.vitrin_order ?? '0'),
           meta_title: p.meta_title || '',
           meta_description: p.meta_description || '',
+          youtube_url: p.youtube_url || '',
         });
 
         // Set Categories
@@ -341,6 +349,11 @@ export default function AdminEditProductPage() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Güncelleme başarısız oldu.');
+
+      if (costPrice.trim() !== costLoaded.trim()) {
+        const costOk = await saveProductCost(productId, costPrice);
+        if (!costOk) throw new Error('Ürün kaydedildi ancak alış fiyatı kaydedilemedi (yönetici oturumunuzu kontrol edin).');
+      }
 
       setMessage({ text: 'Kumaş ve varyasyonları başarıyla güncellendi!', success: true });
       setTimeout(() => {
@@ -636,6 +649,14 @@ export default function AdminEditProductPage() {
                   />
                 </div>
               </div>
+
+              <ProductCostField
+                productId={productId}
+                value={costPrice}
+                onChange={setCostPrice}
+                onLoaded={(v) => { setCostPrice(v); setCostLoaded(v); }}
+                salePrice={formData.discount_price ? parseFloat(formData.discount_price) : parseFloat(formData.base_price)}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -1020,6 +1041,11 @@ export default function AdminEditProductPage() {
                   ))}
                 </div>
               )}
+
+              <ProductVideoField
+                value={formData.youtube_url}
+                onChange={(v) => setFormData((prev) => ({ ...prev, youtube_url: v }))}
+              />
             </div>
           )}
 

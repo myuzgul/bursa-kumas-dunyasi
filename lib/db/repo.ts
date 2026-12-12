@@ -48,6 +48,9 @@ export interface DatabaseData {
   outlet_reservations?: any[];
   outlet_settings?: any;
   homepage_product_sections?: any[];
+  home_banners?: any[];
+  product_costs?: any[];
+  report_settings?: any;
 }
 
 const DB_FILE = path.join(process.cwd(), 'data', 'bursakumas_db.json');

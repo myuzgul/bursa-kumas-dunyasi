@@ -301,10 +301,12 @@ export default function HomepageSectionsPage() {
                     </select>
                   </div>
                 )}
+                {s.type !== 'manual' && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">En fazla ürün</label>
-                  <input type="number" min={1} max={200} value={s.limit} onChange={(e) => update(s.id, { limit: Number(e.target.value) || 1 })} className={inputCls} />
+                  <input type="number" min={1} max={1000} value={s.limit} onChange={(e) => update(s.id, { limit: Number(e.target.value) || 1 })} className={inputCls} />
                 </div>
+                )}
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">“Tümünü Gör” linki</label>
                   <input value={s.link_url} onChange={(e) => update(s.id, { link_url: e.target.value })} placeholder="/kategori/..." className={inputCls} />

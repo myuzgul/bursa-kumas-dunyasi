@@ -9,6 +9,8 @@ import {
   Award, Plus, Trash2, Sliders, Scissors, AlertCircle, Upload 
 } from 'lucide-react';
 import { CategoryMultiSelect } from '@/components/admin/CategoryMultiSelect';
+import { ProductVideoField } from '@/components/admin/ProductVideoField';
+import { ProductCostField, saveProductCost } from '@/components/admin/ProductCostField';
 
 export default function AdminNewProductPage() {
   const router = useRouter();
@@ -47,7 +49,12 @@ export default function AdminNewProductPage() {
     vitrin_order: '0',
     meta_title: '',
     meta_description: '',
+    youtube_url: '',
   });
+
+  // Alış fiyatı (maliyet) – müşteriye asla gönderilmez, ayrı ve korumalı tutulur
+  const [costPrice, setCostPrice] = useState('');
+  const [costLoaded, setCostLoaded] = useState('');
 
   // 3. ATTRIBUTE & VARIATION MATRIX STATE
   const [attributesList, setAttributesList] = useState<Array<{ name: string; values: string[] }>>([
@@ -271,6 +278,11 @@ export default function AdminNewProductPage() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Kumaş kaydedilemedi.');
+
+      if (costPrice.trim() !== '' && data?.product?.id) {
+        const costOk = await saveProductCost(data.product.id, costPrice);
+        if (!costOk) throw new Error('Kumaş kaydedildi ancak alış fiyatı kaydedilemedi (yönetici oturumunuzu kontrol edin).');
+      }
 
       setMessage({ text: 'Kumaş ve varyasyonları başarıyla kaydedildi!', success: true });
       setTimeout(() => {
@@ -525,6 +537,14 @@ export default function AdminNewProductPage() {
                   />
                 </div>
               </div>
+
+              <ProductCostField
+                productId={null}
+                value={costPrice}
+                onChange={setCostPrice}
+                onLoaded={(v) => { setCostPrice(v); setCostLoaded(v); }}
+                salePrice={formData.discount_price ? parseFloat(formData.discount_price) : parseFloat(formData.base_price)}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -910,6 +930,11 @@ export default function AdminNewProductPage() {
                   ))}
                 </div>
               )}
+
+              <ProductVideoField
+                value={formData.youtube_url}
+                onChange={(v) => setFormData((prev) => ({ ...prev, youtube_url: v }))}
+              />
             </div>
           )}
 

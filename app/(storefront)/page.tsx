@@ -6,10 +6,12 @@ import { HomepageShowcase } from '@/components/storefront/HomepageShowcase';
 import { CategoryShowcaseGrid } from '@/components/storefront/CategoryShowcaseGrid';
 import { getShowcaseData } from '@/lib/services/showcaseSettings';
 import { HomepageSections } from '@/components/storefront/HomepageSections';
-import { resolveSectionsForHome } from '@/lib/services/homepageSections';
+import { getHomeSectionsCached, slimProductForCard } from '@/lib/services/homepageSections';
+import { HomeBanners } from '@/components/storefront/HomeBanners';
+import { getLiveBanners } from '@/lib/services/banners';
 import { 
   ArrowRight, ShieldCheck, Award, Sparkles, CheckCircle2, 
-  Truck, Star, BookOpen, Layers, Scissors, HeartHandshake
+  Truck, Star, Layers, Scissors, HeartHandshake
 } from 'lucide-react';
 import { getOrganizationSchema } from '@/lib/utils/seo';
 
@@ -18,40 +20,32 @@ export const revalidate = 60; // ISR cache revalidation
 export default function HomePage() {
   const db = dbRepo.read();
   const showcaseData = getShowcaseData();
-  // Vitrinin altındaki ürün bölümleri (ürün kartı için gereken alanlar seçilir, sayfa hafif kalır)
-  const productSections = resolveSectionsForHome(db).map((sec) => ({
-    ...sec,
-    products: sec.products.map((p: any) => ({
-      id: p.id,
-      name: p.name,
-      slug: p.slug,
-      sku: p.sku,
-      base_price: p.base_price,
-      discount_price: p.discount_price,
-      main_image_url: p.main_image_url,
-      is_meter_sale: p.is_meter_sale,
-      stock_meter: p.stock_meter,
-      is_bestseller: p.is_bestseller,
-      is_new: p.is_new,
-      category_name: p.category_name,
-      badge_ids: p.badge_ids,
-    })),
+  // Vitrinin altındaki ürün bölümleri: sayfa hızlı açılsın diye yalnızca ilk bölümün ilk ürünleri
+  // sunucuda gönderilir; diğerleri kullanıcı aşağı indikçe yüklenir.
+  const productSections = getHomeSectionsCached().map((sec, idx) => ({
+    id: sec.id,
+    title: sec.title,
+    link_url: sec.link_url,
+    total: sec.products.length,
+    products: idx === 0 ? sec.products.slice(0, 8) : [],
   }));
-  const banners = db.homepage_banners?.filter((b: any) => b.is_active === 1) || [];
+  const showcaseProducts = (showcaseData.products || []).map(slimProductForCard);
+
+  // Anasayfa bannerları (admin > Bannerlar). Hiç banner yoksa klasik giriş alanı gösterilir.
+  const liveBanners = getLiveBanners(db).map((b) => ({
+    id: b.id,
+    title: b.title,
+    desktop: b.desktop_image_url,
+    mobile: b.mobile_image_url,
+    link: b.link_url,
+    newTab: b.open_new_tab === 1,
+    placement: b.placement,
+  }));
   const showcaseCategories = (db.categories?.filter((c: any) => c.is_active === 1 && c.is_featured_home === 1) || [])
     .sort((a: any, b: any) => (a.display_order || 0) - (b.display_order || 0));
   const reviews = (db.reviews?.filter((r: any) => r.is_approved === 1) || [])
     .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
     .slice(0, 6);
-  const blogPosts = db.blog_posts?.filter((b: any) => b.is_published === 1).slice(0, 3) || [];
-
-  const mainBanner = banners[0] || {
-    title: 'İlham Veren Kumaşlar: Viskon, Krep ve Ayrobin Koleksiyonu',
-    subtitle: 'Gömlek, ceket ve şık kışlık tasarımlarınız için tok ve yumuşak dokulu oduncu kumaşlar uygun parça fiyatlarıyla sizi bekliyor.',
-    image_url: 'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1600&q=85',
-    link_url: '/kategori/tum-kumaslar',
-    button_text: 'Ürünleri İnceleyin'
-  };
 
   const orgSchema = getOrganizationSchema();
 
@@ -64,6 +58,9 @@ export default function HomePage() {
       />
 
       {/* 1. HERO BANNER SECTION */}
+      {liveBanners.length > 0 ? (
+        <HomeBanners banners={liveBanners} />
+      ) : (
       <section className="relative bg-slate-900 text-white overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img
@@ -101,14 +98,15 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
-      <div className="space-y-12 mt-10">
+      <div className={`space-y-12 ${liveBanners.length > 0 ? 'mt-6 md:mt-10' : 'mt-10'}`}>
         {/* 2. POPULAR CATEGORIES GRID (SCREENSHOT COMPLIANT) */}
         <CategoryShowcaseGrid initialCategories={showcaseCategories} />
 
       {/* 3. FEATURED PRODUCTS SHOWCASE (ÖNE ÇIKAN VİTRİN KUMAŞLARI) */}
       <HomepageShowcase
-        initialProducts={showcaseData.products}
+        initialProducts={showcaseProducts}
         categories={showcaseData.categories}
         settings={showcaseData.settings}
       />
@@ -249,65 +247,6 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 7. BLOG & SEO GUIDES */}
-      {blogPosts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
-            <div>
-              <div className="text-xs font-bold text-blue-900 uppercase tracking-wider">
-                Tekstil & Dekorasyon
-              </div>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-                Kumaş Rehberi & Blog
-              </h2>
-            </div>
-            <Link
-              href="/blog"
-              className="text-xs font-bold text-blue-900 hover:text-blue-700 flex items-center gap-1 transition"
-            >
-              <span>Tüm Yazıları Oku</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {blogPosts.map((post: any) => (
-              <Link
-                key={post.id}
-                href={`/blog/${post.slug}`}
-                className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-lg transition flex flex-col"
-              >
-                <div className="aspect-[16/9] overflow-hidden bg-slate-100">
-                  <img
-                    src={post.cover_image}
-                    alt={post.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
-                </div>
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
-                      {post.category}
-                    </span>
-                    <h3 className="font-bold text-sm text-slate-900 group-hover:text-blue-900 transition mt-2 line-clamp-2">
-                      {post.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 line-clamp-2 mt-1">
-                      {post.summary}
-                    </p>
-                  </div>
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{post.author}</span>
-                    <span className="text-blue-900 font-bold group-hover:underline flex items-center gap-0.5">
-                      Devamını Oku →
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
+import { normalizeYoutubeUrl } from '@/lib/utils/youtube';
 
 export const dynamic = 'force-dynamic';
 
@@ -162,6 +163,7 @@ export async function POST(req: Request) {
       has_variants: hasVariants,
       main_image_url: mainImageUrl,
       images: imagesArray,
+      youtube_url: normalizeYoutubeUrl(body.youtube_url),
       badge_ids: Array.isArray(body.badge_ids) ? body.badge_ids : [],
       is_active: body.is_active !== undefined ? Number(body.is_active) : 1,
       is_archived: 0,
@@ -306,6 +308,7 @@ export async function PUT(req: Request) {
       has_variants: body.has_variants !== undefined ? Number(body.has_variants) : oldProduct.has_variants,
       main_image_url: mainImageUrl,
       images: imagesArray,
+      youtube_url: body.youtube_url !== undefined ? normalizeYoutubeUrl(body.youtube_url) : (oldProduct.youtube_url || ''),
       badge_ids: Array.isArray(body.badge_ids) ? body.badge_ids : oldProduct.badge_ids,
       is_active: body.is_active !== undefined ? Number(body.is_active) : oldProduct.is_active,
       is_featured: body.is_featured !== undefined ? Number(body.is_featured) : oldProduct.is_featured,

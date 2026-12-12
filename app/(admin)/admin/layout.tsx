@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { 
   LayoutDashboard, ShoppingCart, Package, BarChart3, 
   Percent, Sliders, FileText, Bell, ExternalLink, ShieldAlert, Users, Layers, Award, MessageSquare, Truck, CreditCard, Sparkles, Receipt, RefreshCw,
-  Ticket, Gift, Scissors, Activity, LayoutList
+  Ticket, Gift, Scissors, Activity, LayoutList, Image as ImageIcon, Wallet, ImageDown
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 
@@ -61,6 +61,24 @@ export default function AdminLayout({
               <span>Anasayfa Bölümleri</span>
             </Link>
 
+            {/* A - Anasayfa Bannerları */}
+            <Link
+              href="/admin/bannerlar"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
+            >
+              <ImageIcon className="w-4 h-4 text-pink-400" />
+              <span>Bannerlar & Tıklamalar</span>
+            </Link>
+
+            {/* A - Alış Fiyatları */}
+            <Link
+              href="/admin/alis-fiyatlari"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
+            >
+              <Wallet className="w-4 h-4 text-emerald-400" />
+              <span>Alış Fiyatları (Maliyet)</span>
+            </Link>
+
             {/* C - Canlı Sepet İstatistikleri */}
             <Link
               href="/admin/sepet-istatistik"
@@ -68,6 +86,15 @@ export default function AdminLayout({
             >
               <Activity className="w-4 h-4 text-emerald-400" />
               <span>Canlı Sepet İstatistik</span>
+            </Link>
+
+            {/* G - Görsel Optimizasyonu */}
+            <Link
+              href="/admin/gorsel-optimizasyon"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
+            >
+              <ImageDown className="w-4 h-4 text-sky-400" />
+              <span>Görselleri WebP'ye Çevir</span>
             </Link>
 
             {/* K - Kargo & Teslimat Ayarları */}
@@ -112,7 +139,7 @@ export default function AdminLayout({
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-900 hover:text-white transition text-slate-300"
             >
               <BarChart3 className="w-4 h-4 text-purple-400" />
-              <span>Metre Satış Raporları</span>
+              <span>Satış & Kâr Raporları</span>
             </Link>
 
             {/* M - Müşteri Yönetimi */}

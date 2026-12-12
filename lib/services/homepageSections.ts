@@ -8,6 +8,8 @@
  *
  * Canlı mağazanın anasayfasındaki bölümler ve ürün sıraları tek tuşla içe aktarılabilir.
  */
+import fs from 'fs';
+import path from 'path';
 import { dbRepo, type DatabaseData } from '../db/repo';
 
 export type SectionType = 'manual' | 'newest' | 'category';
@@ -29,6 +31,9 @@ export interface HomepageSection {
 
 const DEFAULT_URL = 'https://bursakumasdunyasi.com';
 
+/** Bir bölümde gösterilebilecek en fazla ürün (anasayfa ürünleri kaydırdıkça yüklenir). */
+export const MAX_SECTION_PRODUCTS = 1000;
+
 export function normalizeSection(s: any, idx = 0): HomepageSection {
   const now = new Date().toISOString();
   const type: SectionType = s?.type === 'newest' || s?.type === 'category' ? s.type : 'manual';
@@ -36,9 +41,9 @@ export function normalizeSection(s: any, idx = 0): HomepageSection {
     id: String(s?.id || `hs-${Date.now()}-${idx}`),
     title: String(s?.title || 'Ürünler').slice(0, 120),
     type,
-    product_ids: Array.isArray(s?.product_ids) ? s.product_ids.map(String).slice(0, 200) : [],
+    product_ids: Array.isArray(s?.product_ids) ? s.product_ids.map(String).slice(0, MAX_SECTION_PRODUCTS) : [],
     category_id: s?.category_id ? String(s.category_id) : null,
-    limit: Math.min(200, Math.max(1, Math.floor(Number(s?.limit) || 12))),
+    limit: Math.min(MAX_SECTION_PRODUCTS, Math.max(1, Math.floor(Number(s?.limit) || 12))),
     link_url: String(s?.link_url || ''),
     sort_order: Number.isFinite(Number(s?.sort_order)) ? Number(s.sort_order) : idx,
     is_active: s?.is_active === 0 || s?.is_active === false ? 0 : 1,
@@ -84,7 +89,8 @@ export function resolveSectionsForHome(db: DatabaseData) {
           (p: any) => childIds.has(p.category_id) || (Array.isArray(p.category_ids) && p.category_ids.some((c: string) => childIds.has(c)))
         );
       }
-      products = products.slice(0, s.limit);
+      // Elle seçilen bölümlerde eklenen ürünlerin tamamı gösterilir; otomatik bölümlerde sınır uygulanır
+      if (s.type !== 'manual') products = products.slice(0, s.limit);
       let link = s.link_url;
       if (!link && s.type === 'category' && s.category_id) {
         const cat = (db.categories || []).find((c: any) => c.id === s.category_id);
@@ -94,6 +100,61 @@ export function resolveSectionsForHome(db: DatabaseData) {
       return { id: s.id, title: s.title, link_url: link, products };
     })
     .filter((s) => s.products.length > 0);
+}
+
+/** Ürün kartı için gereken alanlar (sayfa ve API yanıtı hafif kalır). */
+export function slimProductForCard(p: any) {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    sku: p.sku,
+    base_price: p.base_price,
+    discount_price: p.discount_price,
+    main_image_url: p.main_image_url,
+    is_meter_sale: p.is_meter_sale,
+    stock_meter: p.stock_meter,
+    track_stock: p.track_stock,
+    stock_status: p.stock_status,
+    is_bestseller: p.is_bestseller,
+    is_new: p.is_new,
+    category_name: p.category_name,
+    badge_ids: p.badge_ids,
+  };
+}
+
+type CachedSection = { id: string; title: string; link_url: string; products: any[] };
+const sectionCache: { mtime: number; size: number; sections: CachedSection[] } =
+  (globalThis as any).__bkdHomeSectionCache ||
+  ((globalThis as any).__bkdHomeSectionCache = { mtime: -1, size: -1, sections: [] });
+
+/**
+ * Anasayfa bölümleri (hafif ürün bilgileriyle). Veritabanı dosyası değişmedikçe
+ * bellekten döner; kaydırdıkça yükleme isteklerinde sunucu her seferinde dosyayı okumaz.
+ */
+export function getHomeSectionsCached(): CachedSection[] {
+  const file = path.join(process.cwd(), 'data', 'bursakumas_db.json');
+  let mtime = 0;
+  let size = 0;
+  try {
+    const st = fs.statSync(file);
+    mtime = st.mtimeMs;
+    size = st.size;
+  } catch {
+    // dosya yoksa her seferinde hesaplanır
+  }
+  if (mtime && mtime === sectionCache.mtime && size === sectionCache.size) return sectionCache.sections;
+  const db = dbRepo.read();
+  const sections = resolveSectionsForHome(db).map((s) => ({
+    id: s.id,
+    title: s.title,
+    link_url: s.link_url,
+    products: s.products.map(slimProductForCard),
+  }));
+  sectionCache.mtime = mtime;
+  sectionCache.size = size;
+  sectionCache.sections = sections;
+  return sections;
 }
 
 // ---------------------------------------------------------------------------
