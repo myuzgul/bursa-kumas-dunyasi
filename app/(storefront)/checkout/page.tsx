@@ -14,6 +14,7 @@ import { metaItemId } from '@/lib/analytics/metaIds';
 import { useCartQuote, fetchCartQuote } from '@/components/storefront/useCartQuote';
 import { OutletOfferCard, resetOutletSession, type OutletSelection } from '@/components/storefront/OutletOfferCard';
 import { liveTrack, getVisitorId } from '@/lib/analytics/liveClient';
+import { ProvinceSelect } from '@/components/storefront/ProvinceSelect';
 
 interface BankAccount {
   id: string;
@@ -654,13 +655,12 @@ export default function CheckoutPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   İl *
                 </label>
-                <input
-                  type="text"
+                <ProvinceSelect
                   required
                   value={city}
-                  onChange={(e) => {
+                  onChange={(v) => {
                     cityTouchedRef.current = true;
-                    setCity(e.target.value);
+                    setCity(v);
                   }}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
                 />
@@ -813,11 +813,10 @@ export default function CheckoutPage() {
                   )}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">İl *</label>
-                    <input
-                      type="text"
+                    <ProvinceSelect
                       required
                       value={billingCity}
-                      onChange={(e) => setBillingCity(e.target.value)}
+                      onChange={setBillingCity}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
                     />
                   </div>

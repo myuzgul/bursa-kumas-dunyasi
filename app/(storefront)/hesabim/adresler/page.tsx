@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { ProvinceSelect } from '@/components/storefront/ProvinceSelect';
 import { 
   MapPin, 
   Plus, 
@@ -391,17 +392,12 @@ export default function CustomerAddressesPage() {
                   <label className="block font-bold text-slate-700 mb-1">
                     Şehir / İl <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <ProvinceSelect
+                    required
                     value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                    onChange={(v) => setFormData((prev: any) => ({ ...prev, city: v }))}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900"
-                  >
-                    {TURKEY_CITIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">

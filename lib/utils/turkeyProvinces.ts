@@ -49,3 +49,35 @@ export function normalizeOrderAddresses(db: any): number {
   }
   return changed;
 }
+
+/** 81 il, Türkçe alfabe sırasına göre (adres formlarındaki il listesi) */
+export const TR_PROVINCES_SORTED: string[] = [...TR_PROVINCES].sort((a, b) => a.localeCompare(b, 'tr'));
+
+const foldTr = (v: string) =>
+  v
+    .toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z]/g, '');
+
+const FOLDED = new Map<string, string>(TR_PROVINCES.map((p) => [foldTr(p), p]));
+FOLDED.set('icel', 'Mersin');
+FOLDED.set('afyon', 'Afyonkarahisar');
+FOLDED.set('maras', 'Kahramanmaraş');
+FOLDED.set('urfa', 'Şanlıurfa');
+FOLDED.set('antep', 'Gaziantep');
+
+/** Serbest yazılmış il adını (ör. "istanbul", "IZMIR", "TR16") listedeki resmi ada çevirir; bulamazsa boş döner. */
+export function matchProvince(v: any): string {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  const fromCode = provinceFromCode(s);
+  if (fromCode) return fromCode;
+  return FOLDED.get(foldTr(s)) || '';
+}
