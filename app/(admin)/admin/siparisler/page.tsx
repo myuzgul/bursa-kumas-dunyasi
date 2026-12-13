@@ -628,9 +628,6 @@ export default function AdminOrdersManagementPage() {
                             <div className="space-y-1.5">
                               <div className="text-[11px] font-black text-slate-900 uppercase tracking-wide">{label}</div>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold border border-amber-400 text-amber-800 bg-amber-50">
-                                  {label}
-                                </span>
                                 {confirmed ? (
                                   <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
                                     ✓ Onaylandı
