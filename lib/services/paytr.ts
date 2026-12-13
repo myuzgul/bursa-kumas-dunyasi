@@ -23,8 +23,8 @@ export function getPayTRConfig() {
     merchantSalt: paytr.merchant_salt || process.env.PAYTR_MERCHANT_SALT || 'test_merchant_salt_2026',
     // Panelde seçim yapıldıysa o geçerli; yapılmadıysa .env (PAYTR_TEST_MODE=false → canlı)
     isTest:
-      paytr.test_mode !== undefined && paytr.test_mode !== null && paytr.test_mode !== ''
-        ? Number(paytr.test_mode) === 1
+      (paytr as any).test_mode !== undefined && (paytr as any).test_mode !== null && (paytr as any).test_mode !== ''
+        ? Number((paytr as any).test_mode) === 1
         : process.env.PAYTR_TEST_MODE !== 'false',
     maxInstallment: paytr.max_installment || 12,
     isActive: Number(paytr.is_active) === 1,
