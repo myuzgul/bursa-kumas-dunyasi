@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 import { 
   Printer, Trash2, Eye, Scissors, Package, CheckCircle2, 
-  Clock, Phone, Search, X, RefreshCw, AlertTriangle, Receipt, FileText, Send
+  Clock, Phone, Search, X, RefreshCw, AlertTriangle, Receipt, FileText, Send, Truck
 } from 'lucide-react';
 
 export default function AdminOrdersManagementPage() {
@@ -46,6 +46,47 @@ export default function AdminOrdersManagementPage() {
   };
 
   const requestSeq = React.useRef(0);
+
+  // Toplu kargoya verme (Navlungo): MNG / PTT / müşterinin seçtiği
+  const [bulkShipOpen, setBulkShipOpen] = useState(false);
+  const [bulkCarrier, setBulkCarrier] = useState<'customer' | 'mng' | 'ptt'>('customer');
+  const [bulkShipRunning, setBulkShipRunning] = useState(false);
+  const [bulkShipResults, setBulkShipResults] = useState<
+    Array<{ id: string; number: string; ok: boolean; text: string; barcode?: string }>
+  >([]);
+
+  const runBulkShip = async () => {
+    const list = orders.filter((o) => selectedIds.includes(o.id));
+    if (list.length === 0) return;
+    setBulkShipRunning(true);
+    setBulkShipResults([]);
+    for (const o of list) {
+      const carrierKey = bulkCarrier === 'customer' ? o.shipping_carrier_key || '' : bulkCarrier;
+      try {
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(o.id)}/navlungo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create', carrier_key: carrierKey, package_count: 1, mark_shipped: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        setBulkShipResults((prev) => [
+          ...prev,
+          {
+            id: o.id,
+            number: o.order_number,
+            ok: true,
+            text: `${data.navlungo?.carrier_name || ''} · ${data.navlungo?.post_number || ''}`,
+            barcode: data.navlungo?.barcode_url || '',
+          },
+        ]);
+      } catch (e: any) {
+        setBulkShipResults((prev) => [...prev, { id: o.id, number: o.order_number, ok: false, text: e.message || 'Hata' }]);
+      }
+    }
+    setBulkShipRunning(false);
+    fetchOrders();
+  };
 
   // Havale / kapıda ödeme "Onayla" düğmesi
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -398,6 +439,17 @@ export default function AdminOrdersManagementPage() {
               <span>Toplu Çıktı Al (A4 Yazdır)</span>
             </button>
             <button
+              onClick={() => {
+                setBulkShipResults([]);
+                setBulkCarrier('customer');
+                setBulkShipOpen(true);
+              }}
+              className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-lg shadow transition flex items-center gap-1.5"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              <span>Toplu Kargoya Ver</span>
+            </button>
+            <button
               onClick={handleBulkDelete}
               className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg shadow transition flex items-center gap-1.5"
             >
@@ -470,7 +522,15 @@ export default function AdminOrdersManagementPage() {
                   return (
                     <tr
                       key={order.id}
-                      className={`transition group ${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}
+                      className={`transition group ${
+                        isSelected
+                          ? 'bg-blue-100/60'
+                          : order.status === 'Kargoya_Verildi' || order.status === 'Teslim_Edildi'
+                            ? 'bg-sky-50 hover:bg-sky-100/70'
+                            : isPrinted
+                              ? 'bg-emerald-50 hover:bg-emerald-100/70'
+                              : 'hover:bg-slate-50/80'
+                      }`}
                     >
                       {/* Checkbox */}
                       <td className="p-3.5 text-center">
@@ -490,6 +550,22 @@ export default function AdminOrdersManagementPage() {
                         >
                           {order.order_number}
                         </Link>
+                        {(() => {
+                          const key = String(order.navlungo?.carrier_key || order.shipping_carrier_key || '').toLowerCase();
+                          const name = order.navlungo?.carrier_name || order.carrier_name || '';
+                          const label = key === 'ptt' || /ptt/i.test(name) ? 'PTT' : key === 'mng' || /mng/i.test(name) ? 'MNG' : '';
+                          if (!label) return null;
+                          return (
+                            <div
+                              className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black border ${
+                                label === 'PTT' ? 'bg-yellow-50 text-yellow-800 border-yellow-300' : 'bg-orange-50 text-orange-800 border-orange-300'
+                              }`}
+                              title="Müşterinin seçtiği / gönderilen kargo firması"
+                            >
+                              <Truck className="w-3 h-3" /> {label}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* 2. Müşteri & Fatura */}
@@ -748,6 +824,106 @@ export default function AdminOrdersManagementPage() {
       </div>
 
       {/* QUICK STATUS CHANGE MODAL */}
+      {/* TOPLU KARGOYA VER MODALI */}
+      {bulkShipOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Truck className="w-5 h-5 text-sky-600" /> Toplu Kargoya Ver ({selectedIds.length} sipariş)
+              </h3>
+              {!bulkShipRunning && (
+                <button onClick={() => setBulkShipOpen(false)} className="p-1 rounded hover:bg-slate-100">
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {bulkShipResults.length === 0 && !bulkShipRunning && (
+              <>
+                <p className="text-xs text-slate-600">
+                  Seçilen siparişler için Navlungo üzerinden kargo kaydı açılır (1 desi) ve siparişler <b>Kargoya Verildi</b> yapılır. Müşteriye kargo e-postası gider.
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    ['customer', 'Müşterinin Seçtiği'],
+                    ['mng', 'Hepsi MNG Kargo'],
+                    ['ptt', 'Hepsi PTT Kargo'],
+                  ] as const).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      onClick={() => setBulkCarrier(k)}
+                      className={`px-2 py-3 rounded-xl border text-xs font-bold ${bulkCarrier === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[11px] text-slate-500 max-h-32 overflow-y-auto border border-slate-100 rounded-lg p-2 space-y-0.5">
+                  {orders
+                    .filter((o) => selectedIds.includes(o.id))
+                    .map((o) => {
+                      const k = bulkCarrier === 'customer' ? String(o.shipping_carrier_key || '').toUpperCase() || 'Varsayılan' : bulkCarrier.toUpperCase();
+                      return (
+                        <div key={o.id} className="flex justify-between">
+                          <span>#{o.order_number} · {o.customer_name}</span>
+                          <span className="font-bold">{k}</span>
+                        </div>
+                      );
+                    })}
+                </div>
+                <button
+                  onClick={runBulkShip}
+                  className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold"
+                >
+                  Kargo Kayıtlarını Oluştur
+                </button>
+              </>
+            )}
+
+            {(bulkShipRunning || bulkShipResults.length > 0) && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-slate-700">
+                  {bulkShipRunning
+                    ? `İşleniyor… ${bulkShipResults.length} / ${selectedIds.length}`
+                    : `Bitti: ${bulkShipResults.filter((r) => r.ok).length} başarılı, ${bulkShipResults.filter((r) => !r.ok).length} hatalı`}
+                </div>
+                <div className="max-h-64 overflow-y-auto space-y-1">
+                  {bulkShipResults.map((r) => (
+                    <div
+                      key={r.id}
+                      className={`text-[11px] px-2 py-1.5 rounded-lg border flex items-center justify-between gap-2 ${r.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}
+                    >
+                      <span className="font-bold">#{r.number}</span>
+                      <span className="flex-1 truncate">{r.text}</span>
+                      {r.ok && r.barcode && (
+                        <a href={r.barcode} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                          Barkod
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {!bulkShipRunning && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => printOrders(bulkShipResults.filter((r) => r.ok).map((r) => r.id))}
+                      disabled={!bulkShipResults.some((r) => r.ok)}
+                      className="flex-1 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    >
+                      <Printer className="w-4 h-4" /> Kargolananların İş Kağıdını Yazdır
+                    </button>
+                    <button onClick={() => setBulkShipOpen(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+                      Kapat
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {statusModalOrder && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">

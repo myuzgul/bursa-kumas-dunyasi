@@ -3,6 +3,7 @@ import { Header } from '@/components/storefront/Header';
 import { Footer } from '@/components/storefront/Footer';
 import { LiveTracker } from '@/components/analytics/LiveTracker';
 import { NavigationProgress } from '@/components/storefront/NavigationProgress';
+import { ScrollToTop } from '@/components/storefront/ScrollToTop';
 
 export default function StorefrontLayout({
   children,
@@ -18,6 +19,7 @@ export default function StorefrontLayout({
         {children}
       </main>
       <Footer />
+      <ScrollToTop />
     </div>
   );
 }

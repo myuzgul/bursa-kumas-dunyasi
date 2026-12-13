@@ -147,9 +147,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               <span className="text-emerald-700 font-medium">
                 {product.stock_meter}m
               </span>
-            ) : (
-              <span className="text-emerald-700 font-medium">Mevcut</span>
-            )}
+            ) : null}
           </div>
         </div>
 

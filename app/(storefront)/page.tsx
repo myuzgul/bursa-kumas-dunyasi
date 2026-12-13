@@ -7,6 +7,8 @@ import { CategoryShowcaseGrid } from '@/components/storefront/CategoryShowcaseGr
 import { getShowcaseData } from '@/lib/services/showcaseSettings';
 import { slimProductForCard } from '@/lib/services/homepageSections';
 import { HomeBanners } from '@/components/storefront/HomeBanners';
+import { HomeProductSections } from '@/components/storefront/HomeProductSections';
+import { resolveHomeProductSections } from '@/lib/services/homeProductSections';
 import { getLiveBanners } from '@/lib/services/banners';
 import { 
   ArrowRight, ShieldCheck, Award, Sparkles, CheckCircle2, 
@@ -21,6 +23,8 @@ export default function HomePage() {
   const showcaseData = getShowcaseData();
   // Vitrin: açılışta ilk 8 ürün; kalanlar ziyaretçi aşağı kaydırdıkça yüklenir
   const showcaseProducts = (showcaseData.products || []).slice(0, 8).map(slimProductForCard);
+  // Anasayfa ürün bölümleri (admin > Anasayfa Bölümleri)
+  const productSections = resolveHomeProductSections(db);
 
   // Anasayfa bannerları (admin > Bannerlar). Hiç banner yoksa klasik giriş alanı gösterilir.
   const liveBanners = getLiveBanners(db).map((b) => ({
@@ -96,6 +100,9 @@ export default function HomePage() {
       <div className={`space-y-12 ${liveBanners.length > 0 ? 'mt-6 md:mt-10' : 'mt-10'}`}>
         {/* 2. POPULAR CATEGORIES GRID (SCREENSHOT COMPLIANT) */}
         <CategoryShowcaseGrid initialCategories={showcaseCategories} />
+
+      {/* 2b. ANASAYFA ÜRÜN BÖLÜMLERİ (ör. Nevresimlik Kumaşlar, Krep Kumaşlar) */}
+      <HomeProductSections sections={productSections} />
 
       {/* 3. FEATURED PRODUCTS SHOWCASE (ÖNE ÇIKAN VİTRİN KUMAŞLARI) */}
       <HomepageShowcase
