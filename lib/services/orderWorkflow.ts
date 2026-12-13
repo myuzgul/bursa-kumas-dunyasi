@@ -488,6 +488,8 @@ function ensureCardCleanupTimer() {
  */
 export function abandonCardOrder(db: any, order: any, reason: string) {
   if (!order || order.payment_status === 'paid') return false;
+  // Zaten iptal edilmişse tekrar işlem yapılmaz (aynı bildirim defalarca gelebilir; stok iki kez iade edilmez)
+  if (Number(order.abandoned_card) === 1) return false;
   const now = new Date().toISOString();
   const items = (db.order_items || []).filter((i: any) => i.order_id === order.id);
   const history = db.stock_history || [];
