@@ -7,7 +7,7 @@ import { getCostMap } from './productCosts';
 import { sendSmsNotification } from './notifications';
 import { sendOrderConfirmationEmails, sendOrderShippedEmail } from './orderEmails';
 import { getPublicCarriers, codTypeFor } from './navlungo';
-import { createParkBulutInvoice, buildInvoicePayloadFromOrder } from './invoice';
+import { createParkBulutInvoice, buildInvoicePayloadFromOrder, getInvoiceSettings } from './invoice';
 
 export interface CheckoutCustomerData {
   fullName: string;
@@ -426,11 +426,18 @@ export async function updateOrderStatus(orderId: string, newStatus: string, admi
   }
 
   // If status changed to Hazirlaniyor / Cikti_Alindi / Fatura
-  if (newStatus === 'Cikti_Alindi' && order.invoice_status !== 'created') {
-    const orderItems = (db.order_items || []).filter((it: any) => it.order_id === order.id);
-    const invoice = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, orderItems));
-    order.invoice_status = invoice.status;
-    order.invoice_number = invoice.invoiceNumber;
+  // Otomatik fatura: yalnızca ayarlarda açıksa ve Park Bulut gerçekten fatura keserse işaretlenir
+  if (newStatus === 'Cikti_Alindi' && order.invoice_status !== 'created' && getInvoiceSettings().is_auto_invoice === 1) {
+    try {
+      const orderItems = (db.order_items || []).filter((it: any) => it.order_id === order.id);
+      const invoice = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, orderItems));
+      if (invoice.success && invoice.status === 'created') {
+        order.invoice_status = invoice.status;
+        order.invoice_number = invoice.invoiceNumber;
+      }
+    } catch (e: any) {
+      console.warn('[fatura] otomatik fatura kesilemedi:', e?.message);
+    }
   }
 
   db.order_status_history.unshift({

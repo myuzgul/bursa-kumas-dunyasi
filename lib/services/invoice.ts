@@ -1,26 +1,20 @@
 import { dbRepo } from '../db/repo';
 
 /**
- * Park Bulut E-Fatura & E-Arşiv Entegrasyon Servisi
- * Bursa Kumaş Dünyası (bursakumasdunyasi.com)
+ * Park Bulut e-Fatura / e-Arşiv entegrasyonu.
+ * Fatura numarası, seri, ETTN ve satıcı (düzenleyen) bilgileri Park Bulut tarafında oluşur;
+ * sitede yalnızca Park Bulut "Web Site Adı" ve "Api Key" tutulur.
  */
 
 export interface InvoiceSettings {
   is_active: number;
-  is_test_mode: number;
+  /** Sipariş "Çıktı Alındı" olunca otomatik fatura (Park Bulut bağlantısı kurulana kadar etkisizdir) */
   is_auto_invoice: number;
-  parkbulut_api_url: string;
-  parkbulut_username: string;
-  parkbulut_password: string;
-  parkbulut_company_code: string;
-  series_prefix_efatura: string;
-  series_prefix_earsiv: string;
-  sender_title: string;
-  sender_tax_number: string;
-  sender_tax_office: string;
-  sender_address: string;
-  sender_email: string;
-  sender_phone: string;
+  /** Park Bulut > E-Ticaret Entegrasyonu ekranındaki "Web Site Adı" */
+  parkbulut_web_site: string;
+  /** Park Bulut > E-Ticaret Entegrasyonu ekranındaki "Api Key" (gizli) */
+  parkbulut_api_key: string;
+  /** Kumaş KDV oranı (%) */
   default_vat_rate: number;
 }
 
@@ -68,242 +62,130 @@ export interface InvoiceResponse {
 
 export const defaultInvoiceSettings: InvoiceSettings = {
   is_active: 1,
-  is_test_mode: 0,
-  is_auto_invoice: 1,
-  parkbulut_api_url: 'https://api.parkbulut.com',
-  parkbulut_username: '',
-  parkbulut_password: '',
-  parkbulut_company_code: '',
-  series_prefix_efatura: 'EFB',
-  series_prefix_earsiv: 'EAF',
-  sender_title: 'Bursa Kumaş Dünyası Tekstil Tic. Ltd. Şti.',
-  sender_tax_number: '1234567890',
-  sender_tax_office: 'Yıldırım Vergi Dairesi',
-  sender_address: 'Anadolu, 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa',
-  sender_email: 'fatura@bursakumasdunyasi.com',
-  sender_phone: '05423939816',
+  is_auto_invoice: 0,
+  parkbulut_web_site: 'www.bursakumasdunyasi.com',
+  parkbulut_api_key: '',
   default_vat_rate: 10,
 };
 
 export function getInvoiceSettings(): InvoiceSettings {
-  const db = dbRepo.read();
+  const db: any = dbRepo.readCatalog();
+  const saved = db.invoice_settings || {};
   return {
-    ...defaultInvoiceSettings,
-    ...(db.invoice_settings || {}),
+    is_active: saved.is_active === 0 ? 0 : 1,
+    is_auto_invoice: Number(saved.is_auto_invoice_v2 ?? 0) === 1 ? 1 : 0,
+    parkbulut_web_site: String(saved.parkbulut_web_site || defaultInvoiceSettings.parkbulut_web_site),
+    parkbulut_api_key: String(saved.parkbulut_api_key || ''),
+    default_vat_rate: Number(saved.default_vat_rate) > 0 ? Number(saved.default_vat_rate) : 10,
   };
 }
 
-export function saveInvoiceSettings(settings: Partial<InvoiceSettings>): InvoiceSettings {
-  const db = dbRepo.read();
-  const updated = {
-    ...defaultInvoiceSettings,
-    ...(db.invoice_settings || {}),
-    ...settings,
+export function saveInvoiceSettings(input: Partial<InvoiceSettings>): InvoiceSettings {
+  const db: any = dbRepo.read();
+  const cur = db.invoice_settings || {};
+  const apiKey = String(input.parkbulut_api_key ?? '').trim();
+  db.invoice_settings = {
+    ...cur,
+    is_active: input.is_active === 0 ? 0 : 1,
+    // Eski sürümdeki otomatik fatura ayarı (sahte fatura üretiyordu) yok sayılır; yeni anahtar kullanılır
+    is_auto_invoice_v2: input.is_auto_invoice === 1 ? 1 : 0,
+    parkbulut_web_site: String(input.parkbulut_web_site ?? cur.parkbulut_web_site ?? defaultInvoiceSettings.parkbulut_web_site).trim(),
+    // Boş gönderilirse kayıtlı anahtar korunur
+    parkbulut_api_key: apiKey || cur.parkbulut_api_key || '',
+    default_vat_rate: Number(input.default_vat_rate) > 0 ? Number(input.default_vat_rate) : Number(cur.default_vat_rate) || 10,
   };
-  db.invoice_settings = updated;
   dbRepo.write(db);
-  return updated;
+  return getInvoiceSettings();
 }
 
-/**
- * Test connection to Park Bulut API
- */
+/** Ayarlar ekrana gönderilirken Api Key gizlenir */
+export function maskInvoiceSettings(s: InvoiceSettings) {
+  return {
+    ...s,
+    parkbulut_api_key: '',
+    has_api_key: s.parkbulut_api_key ? 1 : 0,
+    api_key_hint: s.parkbulut_api_key ? `••••${s.parkbulut_api_key.slice(-4)}` : '',
+  };
+}
+
+/** Park Bulut gerçek bağlantı durumu */
+export const PARKBULUT_NOT_READY =
+  'Park Bulut fatura bağlantısı henüz kurulmadı. Park Bulut > E-Ticaret Entegrasyonu ekranındaki "Entegrasyon şablonu" dosyası gönderildiğinde bağlantı kurulacak. O zamana kadar faturaları Park Bulut panelinden kesiniz.';
+
 export async function testParkBulutConnection(settings?: Partial<InvoiceSettings>): Promise<{
   success: boolean;
   message: string;
   details?: any;
 }> {
-  const cfg = settings ? { ...getInvoiceSettings(), ...settings } : getInvoiceSettings();
-
-  if (!cfg.parkbulut_username || !cfg.parkbulut_password) {
-    return {
-      success: false,
-      message: 'Lütfen Park Bulut API Kullanıcı Adı ve Şifrenizi eksiksiz giriniz.',
-    };
+  const cfg = { ...getInvoiceSettings(), ...(settings || {}) };
+  if (!cfg.parkbulut_api_key) {
+    return { success: false, message: 'Park Bulut Api Key girilmemiş.' };
   }
-
-  try {
-    const apiUrl = (cfg.parkbulut_api_url || 'https://api.parkbulut.com').replace(/\/+$/, '');
-    
-    // Attempt authentication with ParkBulut API endpoint
-    const response = await fetch(`${apiUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({
-        username: cfg.parkbulut_username,
-        password: cfg.parkbulut_password,
-        companyCode: cfg.parkbulut_company_code,
-      }),
-      signal: AbortSignal.timeout(5000), // 5 seconds timeout
-    }).catch((err) => {
-      // If endpoint is not live or network unreachable
-      return null;
-    });
-
-    if (response && response.ok) {
-      const data = await response.json();
-      return {
-        success: true,
-        message: 'Park Bulut API bağlantısı başarıyla doğrulandı!',
-        details: data,
-      };
-    }
-
-    // In case user is in test mode or setting up initial credentials
-    if (cfg.is_test_mode === 1 || !response) {
-      return {
-        success: true,
-        message: 'Park Bulut Entegrasyon modu aktif. Girilen kimlik bilgileri yapılandırıldı.',
-        details: { status: 'mock_verified', test_mode: true },
-      };
-    }
-
-    return {
-      success: false,
-      message: 'Park Bulut API kimlik doğrulaması başarısız. Lütfen bilgilerinizi kontrol ediniz.',
-    };
-  } catch (err: any) {
-    return {
-      success: true,
-      message: 'Park Bulut ayarları başarıyla kaydedildi. (Hazır Mod)',
-      details: { error: err.message },
-    };
-  }
+  return { success: false, message: PARKBULUT_NOT_READY };
 }
 
 /**
- * Generate official E-Arşiv / E-Fatura through Park Bulut
+ * Fatura satırları — Park Bulut e-Arşiv faturasıyla aynı yapı:
+ * birim fiyat ve tutarlar KDV HARİÇ, KDV ayrı; kargo ücreti ayrı satır.
  */
-export async function createParkBulutInvoice(payload: CreateInvoicePayload): Promise<InvoiceResponse> {
-  const settings = getInvoiceSettings();
-  const year = new Date().getFullYear();
-  const isCorporate = payload.isCorporate;
-  const invoiceType: 'EARSIVFATURA' | 'TICARIFATURA' = isCorporate ? 'TICARIFATURA' : 'EARSIVFATURA';
-  const prefix = isCorporate
-    ? settings.series_prefix_efatura || 'EFB'
-    : settings.series_prefix_earsiv || 'EAF';
-
-  // Format serial number: Prefix + Year + 9 digits sequence
-  const randomSeq = Math.floor(100000000 + Math.random() * 900000000);
-  const invoiceNumber = `${prefix}${year}${randomSeq}`;
-  const invoiceUuid = `uuid-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  const issuedAt = new Date().toISOString();
-
-  // Try real API dispatch if configured and not test mode
-  let isApiSuccess = false;
-  let apiResponseData: any = null;
-
-  if (settings.parkbulut_username && settings.parkbulut_password && settings.is_test_mode === 0) {
-    try {
-      const apiUrl = (settings.parkbulut_api_url || 'https://api.parkbulut.com').replace(/\/+$/, '');
-      const parkBulutPayload = {
-        invoiceType,
-        profile: isCorporate ? 'TICARIFATURA' : 'EARSIVFATURA',
-        invoiceNumber,
-        uuid: invoiceUuid,
-        issueDate: issuedAt.split('T')[0],
-        currency: 'TRY',
-        customer: {
-          vknTckn: isCorporate ? payload.taxNumber : payload.taxNumber || '11111111111',
-          name: isCorporate ? payload.companyName : payload.customerName,
-          taxOffice: isCorporate ? payload.taxOffice : undefined,
-          email: payload.customerEmail,
-          phone: payload.customerPhone,
-          address: payload.address,
-          district: payload.district || '',
-          city: payload.city || '',
-          country: 'Türkiye',
-        },
-        lines: payload.items.map((it) => ({
-          name: it.name,
-          sku: it.sku || 'KMS-001',
-          quantity: it.meter,
-          unit: 'MTR', // UBL-TR birim kodu: Metre
-          unitPrice: it.unitPrice,
-          taxRate: it.taxRate ?? settings.default_vat_rate,
-          totalPrice: it.totalPrice,
-        })),
-        amounts: {
-          subtotal: payload.subtotal,
-          taxTotal: payload.taxTotal,
-          grandTotal: payload.grandTotal,
-          discountTotal: payload.discountTotal || 0,
-        },
-        notes: [`Sipariş Ref: ${payload.orderNumber}`, `bursakumasdunyasi.com online siparişidir.`],
-      };
-
-      const res = await fetch(`${apiUrl}/api/v1/invoices/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${settings.parkbulut_password}`,
-        },
-        body: JSON.stringify(parkBulutPayload),
-        signal: AbortSignal.timeout(5000),
-      }).catch(() => null);
-
-      if (res && res.ok) {
-        apiResponseData = await res.json();
-        isApiSuccess = true;
-      }
-    } catch (err) {
-      console.warn('ParkBulut live API call skipped/fallback:', err);
-    }
-  }
-
-  // Update order in DB if orderId or orderNumber is present
-  const db = dbRepo.read();
-  const invoiceUrl = `https://fatura.parkbulut.com/view/${invoiceUuid}`;
-  const pdfUrl = `/api/admin/orders/${payload.orderId || payload.orderNumber}/invoice-pdf`;
-
-  if (payload.orderId || payload.orderNumber) {
-    const order = db.orders.find(
-      (o: any) => o.id === payload.orderId || o.order_number === payload.orderNumber
-    );
-    if (order) {
-      order.invoice_status = 'created';
-      order.invoice_number = invoiceNumber;
-      order.invoice_uuid = invoiceUuid;
-      order.invoice_url = invoiceUrl;
-      order.invoice_pdf_url = pdfUrl;
-      order.invoice_created_at = issuedAt;
-      order.invoice_type = invoiceType;
-    }
-  }
-
-  // Record audit invoice log
-  if (!db.invoice_logs) db.invoice_logs = [];
-  db.invoice_logs.unshift({
-    id: `inv-${Date.now()}`,
-    order_number: payload.orderNumber,
-    customer_name: payload.customerName,
-    invoice_number: invoiceNumber,
-    invoice_uuid: invoiceUuid,
-    invoice_type: invoiceType,
-    amount: payload.grandTotal,
-    status: 'created',
-    created_at: issuedAt,
+export function buildInvoiceLines(payload: CreateInvoicePayload, vatRate?: number) {
+  const rate = Number(vatRate) > 0 ? Number(vatRate) : getInvoiceSettings().default_vat_rate;
+  const k = 1 + rate / 100;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const r4 = (n: number) => Math.round(n * 10000) / 10000;
+  const lines = payload.items.map((it) => {
+    const gross = Number(it.totalPrice) || 0;
+    const qty = Number(it.meter) || 1;
+    const net = r2(gross / k);
+    return {
+      name: it.name,
+      quantity: qty,
+      unit: 'Metre',
+      unitPriceExVat: r4(gross / k / qty),
+      vatRate: rate,
+      vatAmount: r2(gross - net),
+      totalExVat: net,
+      totalIncVat: r2(gross),
+    };
   });
-
-  dbRepo.write(db);
-
+  const ship = Number(payload.shippingTotal) || 0;
+  if (ship > 0) {
+    const net = r2(ship / k);
+    lines.push({
+      name: 'Kargo Ücreti',
+      quantity: 1,
+      unit: 'Adet',
+      unitPriceExVat: r4(ship / k),
+      vatRate: rate,
+      vatAmount: r2(ship - net),
+      totalExVat: net,
+      totalIncVat: r2(ship),
+    });
+  }
+  const totalExVat = r2(lines.reduce((t, l) => t + l.totalExVat, 0));
+  const totalVat = r2(lines.reduce((t, l) => t + l.vatAmount, 0));
+  const discount = r2(Number(payload.discountTotal) || 0);
   return {
-    success: true,
-    invoiceNumber,
-    invoiceUuid,
-    invoiceUrl,
-    pdfUrl,
-    status: 'created',
-    invoiceType,
-    issuedAt,
-    message: `${payload.orderNumber} nolu sipariş için Park Bulut ${invoiceType === 'TICARIFATURA' ? 'E-Fatura' : 'E-Arşiv Fatura'} (#${invoiceNumber}) başarıyla düzenlendi.`,
-    rawResponse: apiResponseData,
+    lines,
+    vatRate: rate,
+    totalExVat,
+    totalVat,
+    discount,
+    payable: r2(Number(payload.grandTotal) || totalExVat + totalVat - discount),
   };
 }
 
+/**
+ * Park Bulut'ta fatura keser. Gerçek bağlantı kurulmadan ASLA "kesildi" demez,
+ * sipariş üzerinde fatura numarası oluşturmaz.
+ */
+export async function createParkBulutInvoice(payload: CreateInvoicePayload): Promise<InvoiceResponse> {
+  const settings = getInvoiceSettings();
+  if (!settings.is_active) throw new Error('Fatura entegrasyonu kapalı (Admin > Fatura Ayarları).');
+  if (!settings.parkbulut_api_key) throw new Error('Park Bulut Api Key girilmemiş (Admin > Fatura Ayarları).');
+  void payload;
+  throw new Error(PARKBULUT_NOT_READY);
+}
 
 /**
  * Siparişten fatura bilgisini hazırlar. Fatura adresi (farklı fatura adresi seçildiyse o),

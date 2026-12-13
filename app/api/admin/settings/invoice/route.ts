@@ -1,12 +1,13 @@
 import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
-import { getInvoiceSettings, saveInvoiceSettings, testParkBulutConnection } from '@/lib/services/invoice';
+import { getInvoiceSettings, saveInvoiceSettings, testParkBulutConnection, maskInvoiceSettings } from '@/lib/services/invoice';
 
 export async function GET(__req: Request) {
   const __adminGuard = await requireAdmin(__req);
   if (__adminGuard.response) return __adminGuard.response;
   try {
-    const settings = getInvoiceSettings();
+    // Api Key ekrana açık gönderilmez
+    const settings = maskInvoiceSettings(getInvoiceSettings());
     return NextResponse.json({ success: true, settings });
   } catch (error: any) {
     return NextResponse.json(
@@ -31,8 +32,8 @@ export async function POST(req: Request) {
     const updated = saveInvoiceSettings(body);
     return NextResponse.json({
       success: true,
-      message: 'Park Bulut fatura entegrasyon ayarları başarıyla kaydedildi.',
-      settings: updated,
+      message: 'Fatura ayarları kaydedildi.',
+      settings: maskInvoiceSettings(updated),
     });
   } catch (error: any) {
     return NextResponse.json(

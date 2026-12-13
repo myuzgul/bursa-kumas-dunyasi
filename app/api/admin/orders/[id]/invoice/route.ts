@@ -37,6 +37,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ success: false, message: 'Sipariş bulunamadı.' }, { status: 404 });
     }
 
+    if (order.invoice_status === 'created' && order.invoice_url && !String(order.invoice_uuid || '').startsWith('uuid-')) {
+      return NextResponse.json({ success: false, message: `Bu sipariş için fatura zaten kesilmiş (${order.invoice_number}).` }, { status: 400 });
+    }
     const items = db.order_items?.filter((i: any) => i.order_id === order.id) || [];
     const result = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, items));
 
@@ -50,7 +53,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   } catch (err: any) {
     return NextResponse.json(
       { success: false, message: err.message || 'Fatura oluşturulamadı.' },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }
