@@ -111,6 +111,14 @@ export default function AdminOrderDetailPage() {
   };
 
   const handleCreateInvoice = async () => {
+    if (generatingInvoice) return;
+    // Kesilen fatura değiştirilemez: önce onay alınır
+    const ok = window.confirm(
+      `#${order?.order_number} numaralı sipariş için RESMİ fatura kesilecek.\n\n` +
+        `Müşteri: ${order?.customer_name || ''}\nTutar: ${Number(order?.grand_total || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL\n\n` +
+        'Kesilen fatura sonradan değiştirilemez; hata olursa iptal veya iade faturası gerekir.\n\nFaturayı kesmek istediğinize emin misiniz?'
+    );
+    if (!ok) return;
     setGeneratingInvoice(true);
     setInvoiceMessage(null);
     try {
@@ -163,7 +171,9 @@ export default function AdminOrderDetailPage() {
     (billingAddress?.taxNumber && billingAddress.taxNumber.length === 10)
   );
 
-  const isInvoiceCreated = order.invoice_status === 'created' || Boolean(order.invoice_number);
+  // Gerçekten kesilmiş fatura (eski sürümün ürettiği sahte "uuid-…" kayıtları sayılmaz)
+  const isInvoiceCreated =
+    order.invoice_status === 'created' && Boolean(order.invoice_number) && !String(order.invoice_uuid || '').startsWith('uuid-');
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">

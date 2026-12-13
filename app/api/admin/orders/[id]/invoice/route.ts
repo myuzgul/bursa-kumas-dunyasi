@@ -37,11 +37,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       return NextResponse.json({ success: false, message: 'Sipariş bulunamadı.' }, { status: 404 });
     }
 
-    if (order.invoice_status === 'created' && order.invoice_url && !String(order.invoice_uuid || '').startsWith('uuid-')) {
-      return NextResponse.json({ success: false, message: `Bu sipariş için fatura zaten kesilmiş (${order.invoice_number}).` }, { status: 400 });
+    // Aynı siparişe ikinci fatura kesilmez
+    if (order.invoice_status === 'created' && order.invoice_number && !String(order.invoice_uuid || '').startsWith('uuid-')) {
+      return NextResponse.json({ success: false, message: `Bu sipariş için fatura zaten kesilmiş (${order.invoice_number}).` }, { status: 409 });
     }
-    const items = db.order_items?.filter((i: any) => i.order_id === order.id) || [];
-    const result = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, items));
+    // Aynı anda iki kez basılırsa (çift tıklama / iki sekme) ikincisi reddedilir
+    const g = globalThis as any;
+    if (!g.__bkdInvoiceLocks) g.__bkdInvoiceLocks = new Set<string>();
+    const locks: Set<string> = g.__bkdInvoiceLocks;
+    if (locks.has(order.id)) {
+      return NextResponse.json({ success: false, message: 'Bu sipariş için fatura işlemi zaten sürüyor, lütfen bekleyin.' }, { status: 409 });
+    }
+    locks.add(order.id);
+    let result: any;
+    try {
+      const items = db.order_items?.filter((i: any) => i.order_id === order.id) || [];
+      result = await createParkBulutInvoice(buildInvoicePayloadFromOrder(order, items));
+    } finally {
+      locks.delete(order.id);
+    }
 
     logAuditAction({
       adminEmail: 'admin@bursakumasdunyasi.com',
