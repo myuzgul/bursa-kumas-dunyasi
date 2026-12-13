@@ -1,4 +1,4 @@
-import { cleanupAbandonedCardOrders } from '@/lib/services/orderWorkflow';
+import { reconcileCardOrders } from '@/lib/services/orderWorkflow';
 import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
 import { NextResponse } from 'next/server';
 import fs from 'fs';
@@ -24,6 +24,19 @@ function orderTime(o: any): number {
   const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(s);
   const t = Date.parse(hasTz ? s : `${s.replace(' ', 'T')}+03:00`);
   return Number.isFinite(t) ? t : 0;
+}
+
+/**
+ * "Çıktı Alınacaklar": 13 Aralık 2026'dan itibaren gelen, onaylanmış (ödendi veya havale/kapıda onaylandı),
+ * henüz yazdırılmamış ve kargoya verilmemiş/iptal olmamış siparişler. Eski siparişler dahil edilmez.
+ */
+const PRINT_QUEUE_FROM = Date.parse('2026-12-13T00:00:00+03:00');
+const CLOSED_STATUSES = new Set(['Kargoya_Verildi', 'Teslim_Edildi', 'Iptal_Edildi', 'Iade_Edildi', 'Iptal', 'Iade']);
+function isToPrint(o: any): boolean {
+  if (o.print_status === 'Yazdırıldı') return false;
+  if (CLOSED_STATUSES.has(o.status)) return false;
+  if (orderTime(o) < PRINT_QUEUE_FROM) return false;
+  return o.payment_status === 'paid' || Number(o.payment_confirmed) === 1;
 }
 
 type Index = { mtime: number; size: number; orders: any[]; itemsByOrder: Map<string, any[]> };
@@ -91,11 +104,10 @@ export async function GET(req: Request) {
 
   // Yarıda bırakılmış kart siparişlerini en fazla 10 dakikada bir temizle (stok geri eklenir)
   const gAny = globalThis as any;
-  if (!gAny.__bkdCardCleanupAt || Date.now() - gAny.__bkdCardCleanupAt > 10 * 60 * 1000) {
+  if (!gAny.__bkdCardCleanupAt || Date.now() - gAny.__bkdCardCleanupAt > 5 * 60 * 1000) {
     gAny.__bkdCardCleanupAt = Date.now();
-    try {
-      cleanupAbandonedCardOrders();
-    } catch {}
+    // PayTR'ye sorarak: ödenmiş ama bildirimi gelmemiş kart siparişleri yakalanır, ödenmeyenler iptal edilir
+    reconcileCardOrders().catch(() => {});
   }
 
   const { searchParams } = new URL(req.url);
@@ -116,15 +128,18 @@ export async function GET(req: Request) {
   const q = (searchParams.get('q') || '').trim().toLocaleLowerCase('tr-TR');
   const qDigits = q.replace(/\D/g, '');
 
-  const counts = { all: index.orders.length, Hazirlaniyor: 0, Siparis_Alindi: 0, Kargoya_Verildi: 0 };
+  const counts = { all: index.orders.length, Hazirlaniyor: 0, Siparis_Alindi: 0, Kargoya_Verildi: 0, Cikti_Alinacak: 0 };
   for (const o of index.orders) {
+    if (isToPrint(o)) counts.Cikti_Alinacak++;
     if (o.status === 'Hazirlaniyor' || o.status === 'Uretimde') counts.Hazirlaniyor++;
     else if (o.status === 'Siparis_Alindi') counts.Siparis_Alindi++;
     else if (o.status === 'Kargoya_Verildi') counts.Kargoya_Verildi++;
   }
 
-  const statuses = status === 'all' ? null : new Set(STATUS_GROUPS[status] || [status]);
+  const printQueue = status === 'Cikti_Alinacak';
+  const statuses = status === 'all' || printQueue ? null : new Set(STATUS_GROUPS[status] || [status]);
   const filtered = index.orders.filter((o) => {
+    if (printQueue && !isToPrint(o)) return false;
     if (statuses && !statuses.has(o.status)) return false;
     if (!q) return true;
     if (String(o.order_number || '').toLocaleLowerCase('tr-TR').includes(q)) return true;

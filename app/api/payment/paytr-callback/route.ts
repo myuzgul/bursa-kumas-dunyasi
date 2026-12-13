@@ -1,4 +1,4 @@
-import { abandonCardOrder } from '@/lib/services/orderWorkflow';
+import { abandonCardOrder, markCardOrderPaid } from '@/lib/services/orderWorkflow';
 import { onOrderCreated } from '@/lib/services/liveStats';
 import { sendOrderConfirmationEmails } from '@/lib/services/orderEmails';
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,7 +31,11 @@ export async function POST(request: NextRequest) {
     }
 
     const db = dbRepo.read();
-    const order = db.orders.find((o: any) => o.order_number === merchant_oid);
+    const norm = (v: any) => String(v ?? '').replace(/[^0-9A-Za-z]/g, '');
+    const order =
+      db.orders.find((o: any) => String(o.order_number) === merchant_oid) ||
+      db.orders.find((o: any) => norm(o.order_number) === norm(merchant_oid));
+    if (!order) console.warn(`[PayTR] bildirim geldi ama sipariş bulunamadı: ${merchant_oid} (${status})`);
 
     // Ödenen tutar sipariş tutarından az ise ödeme kabul edilmez
     const paidKurus = Number(formData.get('payment_amount') || total_amount);
@@ -58,34 +62,7 @@ export async function POST(request: NextRequest) {
         // Para çekildiği için yönetici görsün diye listede gösterilir
         order.awaiting_payment = 0;
       } else if (status === 'success') {
-        const wasAbandoned = Number(order.abandoned_card) === 1;
-        order.payment_status = 'paid';
-        order.payment_method = 'paytr';
-        order.awaiting_payment = 0;
-        order.abandoned_card = 0;
-        if (wasAbandoned) {
-          order.status = 'Siparis_Alindi';
-          db.order_status_history.unshift({
-            id: `hist-${Date.now()}-late`,
-            order_id: order.id,
-            old_status: 'Iptal_Edildi',
-            new_status: 'Siparis_Alindi',
-            changed_by: 'PayTR Webhook',
-            notes: 'DİKKAT: Süresi dolup iptal edilen siparişe ödeme geldi; sipariş yeniden açıldı. Stoğu kontrol edin.',
-            created_at: new Date().toISOString(),
-          });
-        }
-        order.updated_at = new Date().toISOString();
-
-        db.order_status_history.unshift({
-          id: `hist-${Date.now()}`,
-          order_id: order.id,
-          old_status: order.status,
-          new_status: order.status,
-          changed_by: 'PayTR Webhook',
-          notes: `PayTR ile ödeme başarıyla tamamlandı. Tutar: ${(Number(total_amount) / 100).toFixed(2)} TL`,
-          created_at: new Date().toISOString(),
-        });
+        markCardOrderPaid(db, order, `PayTR ile ödeme başarıyla tamamlandı. Tutar: ${(Number(total_amount) / 100).toFixed(2)} TL`);
       } else {
         // Ödeme başarısız / vazgeçildi: sipariş iptal edilir, stok ve kupon geri bırakılır; listede görünmez
         abandonCardOrder(db, order, `PayTR ödemesi tamamlanmadı: ${failed_reason_msg || 'müşteri vazgeçti veya kart reddedildi'}`);

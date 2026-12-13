@@ -125,3 +125,39 @@ export function verifyPayTRCallback(postBody: {
 
   return expectedHash === postBody.hash;
 }
+
+/**
+ * PayTR Ödeme Durum Sorgu: bir siparişin PayTR'de gerçekten ödenip ödenmediğini sorar.
+ * Bildirim (callback) gelmese bile ödemeyi yakalamak için kullanılır.
+ * Dönüş: paid=true ise ödeme başarılı; amountTL ödenen tutar (biliniyorsa).
+ */
+export async function queryPayTRPaymentStatus(merchantOid: string): Promise<{ paid: boolean; amountTL: number | null; raw: any; error?: string }> {
+  const config = getPayTRConfig();
+  if (!config.merchantId || config.merchantId === '123456' || String(config.merchantKey).includes('test_merchant_key')) {
+    return { paid: false, amountTL: null, raw: null, error: 'PayTR mağaza bilgileri girilmemiş' };
+  }
+  const token = crypto
+    .createHmac('sha256', config.merchantKey)
+    .update(`${config.merchantId}${merchantOid}${config.merchantSalt}`)
+    .digest('base64');
+  try {
+    const res = await fetch('https://www.paytr.com/odeme/durum-sorgu', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ merchant_id: String(config.merchantId), merchant_oid: merchantOid, paytr_token: token }).toString(),
+      signal: AbortSignal.timeout(10000),
+    });
+    const raw = await res.json().catch(() => null);
+    if (raw && raw.status === 'success') {
+      const num = (v: any) => {
+        const n = Number(String(v ?? '').replace(',', '.'));
+        return Number.isFinite(n) ? n : null;
+      };
+      const amountTL = num(raw.payment_amount) ?? num(raw.payment_total);
+      return { paid: true, amountTL, raw };
+    }
+    return { paid: false, amountTL: null, raw, error: raw?.err_msg || raw?.reason || 'ödeme bulunamadı' };
+  } catch (e: any) {
+    return { paid: false, amountTL: null, raw: null, error: e?.message || 'PayTR sorgusu başarısız' };
+  }
+}

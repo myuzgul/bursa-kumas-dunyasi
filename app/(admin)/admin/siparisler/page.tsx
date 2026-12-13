@@ -24,7 +24,7 @@ export default function AdminOrdersManagementPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [counts, setCounts] = useState({ all: 0, Hazirlaniyor: 0, Siparis_Alindi: 0, Kargoya_Verildi: 0 });
+  const [counts, setCounts] = useState({ all: 0, Hazirlaniyor: 0, Siparis_Alindi: 0, Kargoya_Verildi: 0, Cikti_Alinacak: 0 });
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [authError, setAuthError] = useState(false);
 
@@ -392,6 +392,17 @@ export default function AdminOrdersManagementPage() {
             }`}
           >
             Tüm Siparişler ({counts.all.toLocaleString('tr-TR')})
+          </button>
+          <button
+            onClick={() => changeFilter('Cikti_Alinacak')}
+            title="13 Aralık 2026'dan itibaren gelen, onaylanmış ve henüz yazdırılmamış siparişler"
+            className={`px-3 py-1.5 rounded-lg border transition ${
+              filterStatus === 'Cikti_Alinacak'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-50'
+            }`}
+          >
+            🖨 Çıktı Alınacaklar ({(counts.Cikti_Alinacak || 0).toLocaleString('tr-TR')})
           </button>
           <button
             onClick={() => changeFilter('Hazirlaniyor')}

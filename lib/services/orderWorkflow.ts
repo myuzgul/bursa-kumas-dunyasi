@@ -8,6 +8,7 @@ import { sendSmsNotification } from './notifications';
 import { sendOrderConfirmationEmails, sendOrderShippedEmail } from './orderEmails';
 import { getPublicCarriers, codTypeFor } from './navlungo';
 import { createParkBulutInvoice, buildInvoicePayloadFromOrder, getInvoiceSettings } from './invoice';
+import { queryPayTRPaymentStatus } from './paytr';
 
 export interface CheckoutCustomerData {
   fullName: string;
@@ -473,7 +474,7 @@ function ensureCardCleanupTimer() {
     try {
       const pending: Set<string> | undefined = gCard.__bkdPendingCard;
       if (!pending || pending.size === 0) return;
-      cleanupAbandonedCardOrders();
+      reconcileCardOrders().catch((e) => console.error('[kart] eşitleme hatası', e));
     } catch (e) {
       console.error('[kart] temizleme hatası', e);
     }
@@ -561,4 +562,141 @@ export function cleanupAbandonedCardOrders(): number {
   gCard.__bkdPendingCard = stillPending;
   if (stillPending.size > 0) ensureCardCleanupTimer();
   return changed;
+}
+
+
+/**
+ * Kart siparişini "ödendi" yapar (PayTR bildirimi veya durum sorgusuyla).
+ * Süresi dolduğu için iptal edilmişse yeniden açılır ve iade edilen stok tekrar düşülür.
+ * Veritabanını YAZMAZ; çağıran yazar. Dönüş: daha önce ödenmemişse true.
+ */
+export function markCardOrderPaid(db: any, order: any, note: string): boolean {
+  if (!order || order.payment_status === 'paid') return false;
+  const now = new Date().toISOString();
+  const wasAbandoned = Number(order.abandoned_card) === 1;
+  if (wasAbandoned) {
+    const items = (db.order_items || []).filter((i: any) => i.order_id === order.id);
+    const history = db.stock_history || [];
+    for (const oi of items) {
+      if (oi.is_outlet) continue;
+      const restored = history.some(
+        (h: any) => h.order_id === order.id && h.product_id === oi.product_id && String(h.reason || '').includes('stok iade')
+      );
+      const prod = (db.products || []).find((p: any) => p.id === oi.product_id);
+      if (prod && restored) {
+        const oldStock = Number(prod.stock_meter || 0);
+        const newStock = Number(Math.max(0, oldStock - Number(oi.meter_quantity || 0)).toFixed(2));
+        prod.stock_meter = newStock;
+        history.push({
+          id: `stk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          product_id: prod.id,
+          order_id: order.id,
+          old_stock: oldStock,
+          change_meter: -Number(oi.meter_quantity || 0),
+          new_stock: newStock,
+          reason: `Geç gelen kart ödemesi, stok yeniden düşüldü #${order.order_number}`,
+          created_at: now,
+        });
+      }
+      if (oi.variant_id && restored) {
+        const vari = (db.product_variants || []).find((v: any) => v.id === oi.variant_id);
+        const tracked = vari && (vari.track_stock === 1 || (vari.stock_meter !== null && vari.stock_meter !== undefined && vari.track_stock !== 0));
+        if (vari && tracked) vari.stock_meter = Number(Math.max(0, Number(vari.stock_meter || 0) - Number(oi.meter_quantity || 0)).toFixed(2));
+      }
+    }
+    if (db.stock_history) db.stock_history = history;
+    order.status = 'Siparis_Alindi';
+  }
+  order.payment_status = 'paid';
+  order.payment_method = 'paytr';
+  order.awaiting_payment = 0;
+  order.abandoned_card = 0;
+  order.updated_at = now;
+  if (!db.order_status_history) db.order_status_history = [];
+  db.order_status_history.unshift({
+    id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    order_id: order.id,
+    old_status: wasAbandoned ? 'Iptal_Edildi' : order.status,
+    new_status: order.status,
+    changed_by: 'PayTR',
+    notes: note + (wasAbandoned ? ' Sipariş yeniden açıldı, stok tekrar düşüldü.' : ''),
+    created_at: now,
+  });
+  const pending: Set<string> | undefined = gCard.__bkdPendingCard;
+  pending?.delete(order.id);
+  return true;
+}
+
+/**
+ * Kart siparişlerini PayTR ile eşitler:
+ *  - ödeme bekleyen siparişler ve son 3 günde "tamamlanmadı" diye iptal edilenler PayTR'ye sorulur,
+ *  - PayTR "ödendi" diyorsa sipariş ödendi yapılır (bildirim gelmese bile),
+ *  - ödenmemiş ve 40 dakikayı geçmiş olanlar iptal edilir.
+ * Sorgular bittikten sonra veritabanı TAZE okunup yazılır (bu arada gelen siparişler ezilmez).
+ */
+export async function reconcileCardOrders(): Promise<{ checked: number; recovered: string[]; cancelled: string[]; errors: string[] }> {
+  const g = gCard;
+  if (g.__bkdCardReconcileRunning) return { checked: 0, recovered: [], cancelled: [], errors: ['zaten çalışıyor'] };
+  g.__bkdCardReconcileRunning = true;
+  try {
+    const snap = dbRepo.read();
+    const now = Date.now();
+    const limit = now - CARD_TIMEOUT_MIN * 60 * 1000;
+    const since = now - 3 * 24 * 3600 * 1000;
+    const candidates = (snap.orders || []).filter((o: any) => {
+      if (o.payment_method !== 'paytr' || o.payment_status === 'paid') return false;
+      if (Number(o.awaiting_payment) === 1) return true;
+      const t = Date.parse(o.created_at || '');
+      return Number(o.abandoned_card) === 1 && Number.isFinite(t) && t >= since;
+    });
+    const results: Array<{ id: string; paid: boolean; amountTL: number | null; error?: string }> = [];
+    for (const o of candidates) {
+      const r = await queryPayTRPaymentStatus(String(o.order_number));
+      results.push({ id: o.id, paid: r.paid, amountTL: r.amountTL, error: r.error });
+    }
+
+    const db = dbRepo.read();
+    const recovered: any[] = [];
+    const cancelled: string[] = [];
+    const errors: string[] = [];
+    const stillPending = new Set<string>();
+    for (const r of results) {
+      const o = (db.orders || []).find((x: any) => x.id === r.id);
+      if (!o || o.payment_status === 'paid') continue;
+      if (r.paid) {
+        const totalOk = r.amountTL === null || r.amountTL + 0.01 >= Number(o.grand_total) || r.amountTL / 100 + 0.01 >= Number(o.grand_total);
+        if (!totalOk) {
+          errors.push(`#${o.order_number}: PayTR'de ödenen tutar (${r.amountTL}) sipariş tutarından az, elle kontrol edin`);
+          o.awaiting_payment = 0;
+          o.abandoned_card = 0;
+          continue;
+        }
+        if (markCardOrderPaid(db, o, `PayTR ödeme durum sorgusu: ödeme başarılı${r.amountTL !== null ? ` (${r.amountTL} TL)` : ''}.`)) recovered.push(o);
+      } else if (Number(o.awaiting_payment) === 1) {
+        const t = Date.parse(o.created_at || '');
+        // PayTR'ye ulaşılamadıysa (ağ hatası / bilgiler eksik) iptal etme, sonra tekrar dene
+        const unreachable = !!r.error && /fetch|timeout|ağ|network|girilmemiş|başarısız/i.test(r.error);
+        if (Number.isFinite(t) && t < limit && !unreachable) {
+          if (abandonCardOrder(db, o, 'Kart ödemesi 40 dakika içinde tamamlanmadı (PayTR sorgusu: ödeme yok); sipariş otomatik iptal edildi, stok geri eklendi.')) cancelled.push(o.order_number);
+        } else {
+          stillPending.add(o.id);
+        }
+      }
+    }
+    if (recovered.length || cancelled.length || errors.length) dbRepo.write(db);
+    g.__bkdPendingCard = stillPending;
+    if (stillPending.size > 0) ensureCardCleanupTimer();
+
+    // Kurtarılan siparişler için onay e-postası + canlı istatistik
+    for (const o of recovered) {
+      try {
+        const items = (db.order_items || []).filter((i: any) => i.order_id === o.id);
+        sendOrderConfirmationEmails(o, items);
+        onOrderCreated(o, o.analytics_sid);
+      } catch {}
+    }
+    return { checked: candidates.length, recovered: recovered.map((o) => o.order_number), cancelled, errors };
+  } finally {
+    g.__bkdCardReconcileRunning = false;
+  }
 }

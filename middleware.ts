@@ -97,6 +97,17 @@ export async function middleware(req: NextRequest) {
   const gate = await adminGate(req);
   if (gate) return gate;
 
+  // Eski WooCommerce PayTR bildirim adresleri (/?wc-api=..., /wc-api/...) → yeni bildirim ucu
+  if (req.method === 'POST') {
+    const p = req.nextUrl.pathname.toLowerCase();
+    if (p.startsWith('/wc-api') || (p === '/' && (req.nextUrl.searchParams.has('wc-api') || req.nextUrl.searchParams.has('paytr')))) {
+      const url = req.nextUrl.clone();
+      url.pathname = '/api/payment/paytr-callback';
+      url.search = '';
+      return NextResponse.rewrite(url);
+    }
+  }
+
   const { pathname, searchParams } = req.nextUrl;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const lower = path.toLowerCase();
