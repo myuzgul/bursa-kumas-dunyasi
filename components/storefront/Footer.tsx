@@ -213,7 +213,7 @@ export const Footer: React.FC = () => {
       {/* 3. COPYRIGHT & TRUST BADGES */}
       <div className="max-w-7xl mx-auto px-4 pt-8 border-t border-slate-900 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
         <div>
-          © {new Date().getFullYear()} Bursa Kumaş Dünyası (bursakumasdunyasi.com). Tüm hakları saklıdır.
+          © {new Date().getFullYear()} FRK Bursa Kumaş Dünyası Tekstil San. ve Tic. Ltd. Şti. (bursakumasdunyasi.com). Tüm hakları saklıdır.
         </div>
 
         <div className="flex items-center gap-3 text-[11px] text-slate-400">

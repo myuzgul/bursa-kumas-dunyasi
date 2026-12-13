@@ -7,7 +7,10 @@ export const metadata = {
 
 // Satıcı bilgileri (gerekirse yalnızca burayı güncelleyin)
 const SELLER = {
-  name: 'Bursa Kumaş Dünyası',
+  name: 'FRK BURSA KUMAŞ DÜNYASI TEKSTİL SANAYİ VE TİCARET LİMİTED ŞİRKETİ',
+  brand: 'Bursa Kumaş Dünyası',
+  taxOffice: 'Yıldırım Vergi Dairesi',
+  taxNo: '3881893080',
   address: 'Anadolu Mah. 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa',
   phone: '0 (542) 393 98 16',
   email: 'destek@bursakumasdunyasi.com',
@@ -25,7 +28,7 @@ export default function DistanceSalesPage() {
       <div className="bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-sm space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
         <H>1. Taraflar</H>
         <p>
-          <strong>Satıcı:</strong> {SELLER.name} — Adres: {SELLER.address} — Telefon: {SELLER.phone} — E-posta: {SELLER.email} — Web: {SELLER.web}
+          <strong>Satıcı:</strong> {SELLER.name} ({SELLER.brand}) — Vergi Dairesi / No: {SELLER.taxOffice} / {SELLER.taxNo} — Adres: {SELLER.address} — Telefon: {SELLER.phone} — E-posta: {SELLER.email} — Web: {SELLER.web}
         </p>
         <p>
           <strong>Alıcı:</strong> {SELLER.web} adresinden sipariş veren ve sipariş sırasında adı, adresi ve iletişim bilgileri alınan kişidir.

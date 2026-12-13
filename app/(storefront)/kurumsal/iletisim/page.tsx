@@ -55,6 +55,14 @@ export default function ContactPage() {
             </div>
           </div>
           <div className="flex gap-3">
+            <MapPin className="w-5 h-5 text-blue-900 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-slate-900">Firma Bilgileri</div>
+              <div>FRK Bursa Kumaş Dünyası Tekstil Sanayi ve Ticaret Ltd. Şti.</div>
+              <div>Yıldırım Vergi Dairesi · VKN 3881893080</div>
+            </div>
+          </div>
+          <div className="flex gap-3">
             <Clock className="w-5 h-5 text-blue-900 shrink-0 mt-0.5" />
             <div>
               <div className="font-bold text-slate-900">Çalışma Saatleri</div>
