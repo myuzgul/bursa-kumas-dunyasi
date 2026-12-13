@@ -66,6 +66,28 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       }
     }
 
+    // Havale / kapıda ödeme onayı (sipariş listesindeki "Onayla" düğmesi)
+    if (body.confirm_payment === true) {
+      const o = db.orders[orderIdx];
+      const method = String(o.payment_method || '').toLowerCase();
+      const isTransfer = ['bank_transfer', 'bacs', 'havale', 'eft'].some((k) => method.includes(k));
+      o.payment_confirmed = 1;
+      o.payment_confirmed_at = new Date().toISOString();
+      o.payment_confirmed_by = __adminGuard.admin?.full_name || __adminGuard.admin?.email || 'Yönetici';
+      // Havale/EFT onaylanınca ödeme alınmış sayılır (ciroya girer). Kapıda ödemede tahsilat teslimatta olur.
+      if (isTransfer) o.payment_status = 'paid';
+      if (!db.order_status_history) db.order_status_history = [];
+      db.order_status_history.unshift({
+        id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        order_id: o.id,
+        old_status: o.status,
+        new_status: o.status,
+        changed_by: o.payment_confirmed_by,
+        notes: isTransfer ? 'Havale/EFT ödemesi onaylandı.' : 'Kapıda ödemeli sipariş onaylandı.',
+        created_at: new Date().toISOString(),
+      });
+    }
+
     db.orders[orderIdx].updated_at = new Date().toISOString();
     dbRepo.write(db);
 

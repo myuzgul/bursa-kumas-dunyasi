@@ -47,6 +47,26 @@ export default function AdminOrdersManagementPage() {
 
   const requestSeq = React.useRef(0);
 
+  // Havale / kapıda ödeme "Onayla" düğmesi
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const handleConfirmPayment = async (order: any) => {
+    setConfirmingId(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm_payment: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Onaylanamadı.');
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, ...(data.order || {}), payment_confirmed: 1 } : o)));
+    } catch (e: any) {
+      alert(e.message || 'Onaylanamadı.');
+    } finally {
+      setConfirmingId(null);
+    }
+  };
+
   const fetchOrders = async () => {
     const seq = ++requestSeq.current;
     setLoading(true);
@@ -523,6 +543,38 @@ export default function AdminOrdersManagementPage() {
 
                       {/* 5. Ödeme Yöntemi */}
                       <td className="p-3.5">
+                        {(() => {
+                          const label = getPaymentMethodLabel(order.payment_method);
+                          const needsConfirm = /havale|eft|kap[ıi]da/i.test(label);
+                          if (!needsConfirm) return null;
+                          const confirmed = order.payment_confirmed === 1 || isPaid;
+                          return (
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-black text-slate-900 uppercase tracking-wide">{label}</div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold border border-amber-400 text-amber-800 bg-amber-50">
+                                  {label}
+                                </span>
+                                {confirmed ? (
+                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300">
+                                    ✓ Onaylandı
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={confirmingId === order.id}
+                                    onClick={() => handleConfirmPayment(order)}
+                                    className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-60"
+                                  >
+                                    {confirmingId === order.id ? '…' : '✓ Onayla'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
+                        {!/havale|eft|kap[ıi]da/i.test(getPaymentMethodLabel(order.payment_method)) && (
+                        <>
                         <div className="text-xs font-semibold text-slate-800">
                           {getPaymentMethodLabel(order.payment_method)}
                         </div>
@@ -539,6 +591,8 @@ export default function AdminOrdersManagementPage() {
                             </span>
                           )}
                         </div>
+                        </>
+                        )}
                       </td>
 
                       {/* 6. Yazdırma Durumu */}
