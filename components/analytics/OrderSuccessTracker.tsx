@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
 import { metaItemId } from '@/lib/analytics/metaIds';
+import { useCart } from '@/components/storefront/CartContext';
 
 interface OrderSuccessTrackerProps {
   orderNumber: string;
@@ -11,6 +12,19 @@ interface OrderSuccessTrackerProps {
 }
 
 export function OrderSuccessTracker({ orderNumber, order, items = [] }: OrderSuccessTrackerProps) {
+  const { clearCart } = useCart();
+
+  // Sipariş tamamlandı: sepet burada boşaltılır (kartla ödemede vazgeçen müşterinin sepeti korunur)
+  useEffect(() => {
+    const fresh = order && Date.now() - Date.parse(order.created_at || '') < 6 * 3600 * 1000;
+    if (fresh && typeof window !== 'undefined' && window.top === window.self) {
+      try {
+        clearCart();
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.id]);
+
   useEffect(() => {
     // Gerçek bir sipariş yoksa (sayfa doğrudan açıldıysa) Purchase gönderme; reklam verisini bozmasın
     if (!orderNumber || !order || typeof window === 'undefined') return;

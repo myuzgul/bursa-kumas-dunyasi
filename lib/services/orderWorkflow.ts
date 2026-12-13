@@ -64,8 +64,9 @@ export function isCancelledOrderStatus(status: any): boolean {
   return s.startsWith('Iptal') || s.startsWith('Iade');
 }
 
-export function generateOrderNumber(): string {
-  const db = dbRepo.read();
+export function generateOrderNumber(dbArg?: any): string {
+  // Çağıran zaten veritabanını okuduysa tekrar okunmaz (sipariş verme hızlanır)
+  const db = dbArg || dbRepo.read();
   const BASE_START_NUMBER = 12354;
   
   if (!db.orders || db.orders.length === 0) {
@@ -243,7 +244,7 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
   const taxTotal = totals.taxTotal;
   const grandTotal = totals.grandTotal;
 
-  const orderNumber = generateOrderNumber();
+  const orderNumber = generateOrderNumber(db);
   const orderId = `ord-${Date.now()}`;
 
   const addressSnapshot = {
@@ -298,6 +299,9 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     status: 'Siparis_Alindi',
     // Kartla ödemede sipariş, PayTR ödemenin alındığını bildirene kadar 'pending' kalır
     payment_status: 'pending',
+    // Kartla ödemede: ödeme onayı gelene kadar listede/raporlarda görünmez
+    awaiting_payment: paymentMethod === 'paytr' ? 1 : 0,
+    analytics_sid: paymentMethod === 'paytr' ? params.analyticsSid || null : undefined,
     payment_method: paymentMethod,
     order_notes: params.customer.orderNotes || '',
     carrier_name: selectedCarrier ? selectedCarrier.label : '',
@@ -377,7 +381,8 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
   dbRepo.write(db);
 
   // Canlı sepet istatistiği: bu ziyaretçinin sepetini "sipariş verildi" olarak işaretle (yalnızca bellek)
-  onOrderCreated(newOrder, params.analyticsSid);
+  if (paymentMethod !== 'paytr') onOrderCreated(newOrder, params.analyticsSid);
+  else trackPendingCardOrder(newOrder.id);
 
   // Send notifications
   // Müşteriye sipariş onayı + mağazaya yeni sipariş e-postası (arka planda; siparişi bekletmez)
@@ -440,4 +445,113 @@ export async function updateOrderStatus(orderId: string, newStatus: string, admi
 
   dbRepo.write(db);
   return order;
+}
+
+
+// ---------------------------------------------------------------------------
+// Kartla ödemesi tamamlanmayan siparişler
+// ---------------------------------------------------------------------------
+const CARD_TIMEOUT_MIN = 40; // PayTR ödeme sayfası 30 dk geçerli; güvenlik payıyla 40 dk
+const gCard = globalThis as any;
+
+function trackPendingCardOrder(orderId: string) {
+  if (!gCard.__bkdPendingCard) gCard.__bkdPendingCard = new Set<string>();
+  gCard.__bkdPendingCard.add(orderId);
+  ensureCardCleanupTimer();
+}
+
+function ensureCardCleanupTimer() {
+  if (gCard.__bkdCardTimer) return;
+  gCard.__bkdCardTimer = setInterval(() => {
+    try {
+      const pending: Set<string> | undefined = gCard.__bkdPendingCard;
+      if (!pending || pending.size === 0) return;
+      cleanupAbandonedCardOrders();
+    } catch (e) {
+      console.error('[kart] temizleme hatası', e);
+    }
+  }, 5 * 60 * 1000);
+  if (typeof gCard.__bkdCardTimer?.unref === 'function') gCard.__bkdCardTimer.unref();
+}
+
+/**
+ * Ödenmemiş kart siparişini iptal eder: düşülen stok geri eklenir, kupon/kampanya ve outlet serbest bırakılır.
+ * Veritabanını YAZMAZ; çağıran yazar.
+ */
+export function abandonCardOrder(db: any, order: any, reason: string) {
+  if (!order || order.payment_status === 'paid') return false;
+  const now = new Date().toISOString();
+  const items = (db.order_items || []).filter((i: any) => i.order_id === order.id);
+  const history = db.stock_history || [];
+  for (const oi of items) {
+    if (oi.is_outlet) continue;
+    const deducted = history.some((h: any) => h.order_id === order.id && h.product_id === oi.product_id);
+    const prod = (db.products || []).find((p: any) => p.id === oi.product_id);
+    if (prod && deducted) {
+      const oldStock = Number(prod.stock_meter || 0);
+      const newStock = Number((oldStock + Number(oi.meter_quantity || 0)).toFixed(2));
+      prod.stock_meter = newStock;
+      history.push({
+        id: `stk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        product_id: prod.id,
+        order_id: order.id,
+        old_stock: oldStock,
+        change_meter: Number(oi.meter_quantity || 0),
+        new_stock: newStock,
+        reason: `Kart ödemesi tamamlanmadı, stok iade #${order.order_number}`,
+        created_at: now,
+      });
+    }
+    if (oi.variant_id) {
+      const vari = (db.product_variants || []).find((v: any) => v.id === oi.variant_id);
+      const tracked = vari && (vari.track_stock === 1 || (vari.stock_meter !== null && vari.stock_meter !== undefined && vari.track_stock !== 0));
+      if (vari && tracked) vari.stock_meter = Number((Number(vari.stock_meter || 0) + Number(oi.meter_quantity || 0)).toFixed(2));
+    }
+  }
+  if (db.stock_history) db.stock_history = history;
+  try {
+    releasePromotionUsage(db, order);
+  } catch {}
+  try {
+    releaseOutletSale(db, order);
+  } catch {}
+  const oldStatus = order.status;
+  order.status = 'Iptal_Edildi';
+  order.payment_status = 'failed';
+  order.awaiting_payment = 0;
+  order.abandoned_card = 1;
+  order.updated_at = now;
+  db.order_status_history.unshift({
+    id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    order_id: order.id,
+    old_status: oldStatus,
+    new_status: 'Iptal_Edildi',
+    changed_by: 'Sistem (Kart ödemesi)',
+    notes: reason,
+    created_at: now,
+  });
+  const pending: Set<string> | undefined = gCard.__bkdPendingCard;
+  pending?.delete(order.id);
+  return true;
+}
+
+/** Süresi dolan ödenmemiş kart siparişlerini iptal eder. Değişiklik yoksa yazmaz. */
+export function cleanupAbandonedCardOrders(): number {
+  const db = dbRepo.read();
+  const limit = Date.now() - CARD_TIMEOUT_MIN * 60 * 1000;
+  let changed = 0;
+  const stillPending = new Set<string>();
+  for (const o of db.orders || []) {
+    if (Number(o.awaiting_payment) !== 1) continue;
+    const t = Date.parse(o.created_at || '');
+    if (Number.isFinite(t) && t < limit) {
+      if (abandonCardOrder(db, o, 'Kart ödemesi 40 dakika içinde tamamlanmadı; sipariş otomatik iptal edildi, stok geri eklendi.')) changed++;
+    } else {
+      stillPending.add(o.id);
+    }
+  }
+  if (changed > 0) dbRepo.write(db);
+  gCard.__bkdPendingCard = stillPending;
+  if (stillPending.size > 0) ensureCardCleanupTimer();
+  return changed;
 }

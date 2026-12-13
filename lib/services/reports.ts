@@ -1,3 +1,4 @@
+import { isHiddenCardOrder } from '../utils/orderFlags';
 import { dbRepo } from '../db/repo';
 
 export interface DashboardStats {
@@ -29,7 +30,8 @@ export interface FabricSalesReportItem {
 
 export function getDashboardStats(): DashboardStats {
   const db = dbRepo.read();
-  const orders = db.orders || [];
+  // Kartla ödemesi tamamlanmamış siparişler ciroya ve sayılara katılmaz
+  const orders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o));
   const orderItems = db.order_items || [];
 
   const now = new Date();

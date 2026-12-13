@@ -92,6 +92,15 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderCompleted, setIsOrderCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // PayTR'den başarısız ödeme dönüşü: sepet korunur, müşteriye bilgi verilir
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('error') === 'paytr_failed') {
+      setErrorMessage('Kart ödemesi tamamlanmadı. Sepetiniz duruyor; tekrar deneyebilir veya başka bir ödeme yöntemi seçebilirsiniz.');
+    }
+  }, []);
   const [paytrIframeUrl, setPaytrIframeUrl] = useState<string | null>(null);
 
   // Kupon girişi ve outlet fırsatı
@@ -355,6 +364,13 @@ export default function CheckoutPage() {
 
       // Eğer PayTR seçildiyse ve aktifse, PayTR iframe token alıp iframe açalım
       if (selectedPaymentMethod === 'paytr') {
+        // Hızlı yol: ödeme sayfası sipariş isteğiyle birlikte hazırlandı
+        if (data.paytr?.iframeUrl) {
+          // Sepet burada BOŞALTILMAZ; müşteri vazgeçerse sepeti durur (ödeme başarılı olunca boşalır)
+          setPaytrIframeUrl(data.paytr.iframeUrl);
+          setIsSubmitting(false);
+          return;
+        }
         try {
           const basketData: any[] = items.map((i) => [
             i.name + (i.variantTitle ? ` (${i.variantTitle})` : ''),
@@ -381,7 +397,6 @@ export default function CheckoutPage() {
 
           const tokenData = await tokenRes.json();
           if (tokenData.success && tokenData.iframeUrl) {
-            clearCart();
             setPaytrIframeUrl(tokenData.iframeUrl);
             setIsSubmitting(false);
             return;
@@ -418,6 +433,17 @@ export default function CheckoutPage() {
           <p className="text-xs text-slate-500">
             Lütfen kart bilgilerinizi ve bankanızdan gelen 3D Secure SMS şifresini aşağıdaki alana giriniz.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              setPaytrIframeUrl(null);
+              setErrorMessage('Kart ödemesi tamamlanmadı. Sepetiniz duruyor; dilerseniz başka bir ödeme yöntemiyle devam edebilirsiniz.');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-900 underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Vazgeç, sepete / ödeme seçeneklerine dön
+          </button>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[620px]">
@@ -484,6 +510,18 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+      {/* Sipariş gönderilirken bekleme ekranı */}
+      {isSubmitting && (
+        <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex items-center justify-center px-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-3 max-w-xs w-full">
+            <div className="w-10 h-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="text-sm font-bold text-slate-900">
+              {selectedPaymentMethod === 'paytr' ? 'Güvenli ödeme sayfası hazırlanıyor…' : 'Siparişiniz oluşturuluyor…'}
+            </div>
+            <div className="text-xs text-slate-500">Lütfen sayfayı kapatmayın.</div>
+          </div>
+        </div>
+      )}
       {/* Checkout Breadcrumb */}
       <div className="flex items-center justify-between">
         <Link

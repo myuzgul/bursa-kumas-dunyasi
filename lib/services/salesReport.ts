@@ -1,3 +1,4 @@
+import { isHiddenCardOrder } from '../utils/orderFlags';
 /**
  * Satış & Kâr Raporu
  *
@@ -108,6 +109,7 @@ export function dayRange(start: string, end: string) {
 }
 
 const isCancelled = (o: any) =>
+  isHiddenCardOrder(o) ||
   o.status === 'Iptal_Edildi' || ['refunded', 'failed', 'cancelled'].includes(String(o.payment_status || ''));
 const isPaid = (o: any) => ['paid', 'success'].includes(String(o.payment_status || ''));
 

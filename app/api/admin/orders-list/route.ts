@@ -1,3 +1,5 @@
+import { cleanupAbandonedCardOrders } from '@/lib/services/orderWorkflow';
+import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
@@ -53,7 +55,9 @@ function getIndex(): Index {
     mtime = st.mtimeMs;
     size = st.size;
   }
+  // Kartla ödemesi tamamlanmamış (yarıda bırakılmış) siparişler listede gösterilmez
   const orders = [...(db.orders || [])]
+    .filter((o: any) => !isHiddenCardOrder(o))
     .map((o: any) => ({ o, t: orderTime(o) }))
     .sort((a, b) => b.t - a.t || String(b.o.order_number).localeCompare(String(a.o.order_number), 'tr', { numeric: true }))
     .map((x) => x.o);
@@ -84,6 +88,15 @@ const STATUS_GROUPS: Record<string, string[]> = {
 export async function GET(req: Request) {
   const guard = await requireAdmin(req);
   if (guard.response) return guard.response;
+
+  // Yarıda bırakılmış kart siparişlerini en fazla 10 dakikada bir temizle (stok geri eklenir)
+  const gAny = globalThis as any;
+  if (!gAny.__bkdCardCleanupAt || Date.now() - gAny.__bkdCardCleanupAt > 10 * 60 * 1000) {
+    gAny.__bkdCardCleanupAt = Date.now();
+    try {
+      cleanupAbandonedCardOrders();
+    } catch {}
+  }
 
   const { searchParams } = new URL(req.url);
   const index = getIndex();

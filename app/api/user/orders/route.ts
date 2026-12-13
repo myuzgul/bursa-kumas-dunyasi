@@ -1,3 +1,4 @@
+import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { readDb } from '@/lib/db/repo';
@@ -14,7 +15,8 @@ export async function GET(req: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '10', 10);
 
     const db = readDb();
-    const allOrders = db.orders || [];
+    // Ödemesi tamamlanmamış kart siparişleri müşteriye de gösterilmez
+    const allOrders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o));
     const allOrderItems = db.order_items || [];
     const allShippingLogs = db.shipping_logs || [];
 

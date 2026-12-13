@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { dbRepo } from '@/lib/db/repo';
+import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
 import { getDashboardStats } from '@/lib/services/reports';
 import { formatCurrency } from '@/lib/services/meterEngine';
 import { 
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default function AdminDashboardPage() {
   const stats = getDashboardStats();
   const db = dbRepo.read();
-  const recentOrders = (db.orders || []).slice(0, 5);
+  const recentOrders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o)).slice(0, 5);
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
