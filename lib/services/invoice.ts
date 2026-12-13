@@ -110,7 +110,7 @@ export function maskInvoiceSettings(s: InvoiceSettings) {
 
 /** Park Bulut gerçek bağlantı durumu */
 export const PARKBULUT_NOT_READY =
-  'Park Bulut fatura bağlantısı henüz kurulmadı. Park Bulut > E-Ticaret Entegrasyonu ekranındaki "Entegrasyon şablonu" dosyası gönderildiğinde bağlantı kurulacak. O zamana kadar faturaları Park Bulut panelinden kesiniz.';
+  'Bu sipariş Park Bulut\'a otomatik aktarılır; faturayı Park Bulut (Ticari Bulut) ekranından kesiniz. Site üzerinden doğrudan fatura kesilmez.';
 
 export async function testParkBulutConnection(settings?: Partial<InvoiceSettings>): Promise<{
   success: boolean;

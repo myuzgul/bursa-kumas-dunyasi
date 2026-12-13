@@ -71,12 +71,24 @@ export default function AdminInvoiceSettingsPage() {
         </p>
       </div>
 
-      <div className="flex gap-2 items-start bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs">
+      <div className="flex gap-2 items-start bg-blue-50 border border-blue-200 text-blue-950 rounded-xl p-3 text-xs space-y-1">
         <Info className="w-4 h-4 mt-0.5 shrink-0" />
-        <div>
-          Park Bulut ile otomatik fatura bağlantısı <b>henüz kurulmadı</b>. Park Bulut &gt; E-Ticaret Entegrasyonu ekranındaki
-          &quot;Entegrasyon şablonu&quot; dosyası ile kurulacak. O zamana kadar faturaları Park Bulut panelinden kesiniz; site hiçbir siparişi
-          &quot;fatura kesildi&quot; olarak işaretlemez.
+        <div className="space-y-1.5">
+          <div>
+            <b>Nasıl çalışır:</b> Park Bulut, siparişleri bu siteden kendisi çeker. Faturayı Park Bulut (Ticari Bulut) ekranından kesersiniz;
+            sipariş bilgilerini elle girmeniz gerekmez.
+          </div>
+          <div>
+            Park Bulut &gt; E-Ticaret Entegrasyonu ekranında <b>Web Site Adı</b> olarak <code className="bg-white px-1 rounded">www.bursakumasdunyasi.com</code> yazılı olmalı
+            ve oradaki <b>Api Key</b> aşağıya girilmelidir.
+          </div>
+          <div>
+            Aktarılan siparişler: yeni sitede verilen, iptal olmamış ve ödemesi alınmış / onaylanmış ya da kargoya verilmiş siparişler.
+            WooCommerce döneminin siparişleri tekrar gönderilmez.
+          </div>
+          <div className="text-[11px] text-blue-800 break-all">
+            Aktarım adresi: https://www.bursakumasdunyasi.com/parkbulut?baslangicTarihi=gg/aa/yyyy&amp;bitisTarihi=gg/aa/yyyy&amp;apikey=…
+          </div>
         </div>
       </div>
 
@@ -87,7 +99,7 @@ export default function AdminInvoiceSettingsPage() {
             checked={settings.is_active === 1}
             onChange={(e) => setSettings({ ...settings, is_active: e.target.checked ? 1 : 0 })}
           />
-          Fatura entegrasyonu açık
+          Park Bulut sipariş aktarımı açık
         </label>
 
         <div>
@@ -124,11 +136,6 @@ export default function AdminInvoiceSettingsPage() {
             onChange={(e) => setSettings({ ...settings, default_vat_rate: Number(e.target.value) || 10 })}
           />
         </div>
-
-        <label className="flex items-center gap-2 text-sm font-bold text-slate-400" title="Park Bulut bağlantısı kurulunca açılabilir">
-          <input type="checkbox" disabled checked={false} readOnly />
-          Otomatik fatura kesimi (bağlantı kurulunca açılacak)
-        </label>
 
         {msg && (
           <div className={`flex items-center gap-2 text-xs font-bold rounded-xl px-3 py-2 ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>
