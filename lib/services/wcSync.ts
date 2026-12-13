@@ -214,10 +214,16 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
       const minMeter = minMeta && Number(minMeta.value) > 0 ? Number(minMeta.value) : 1;
       const maxMeter = maxMeta && Number(maxMeta.value) > 0 ? Number(maxMeta.value) : 100;
 
+      // Stok: WooCommerce'te stok takibi açıksa gerçek metre alınır; kapalıysa uydurma bir sayı (100) YAZILMAZ,
+      // ürün "takipsiz" olur ve yalnızca stokta / tükendi durumu kullanılır.
       const isOutOfStock = p.stock_status === 'outofstock';
-      const stockMeter = isOutOfStock 
-        ? 0 
-        : (p.stock_quantity !== null && p.stock_quantity !== undefined ? Number(p.stock_quantity) : (existing?.stock_meter ?? 100));
+      const wcManaged = p.manage_stock === true && p.stock_quantity !== null && p.stock_quantity !== undefined;
+      const stockMeter: number | null = isOutOfStock
+        ? 0
+        : wcManaged
+          ? Math.max(0, Number(p.stock_quantity))
+          : null;
+      const trackStock = isOutOfStock || wcManaged ? 1 : 0;
 
       const productObj = {
         id: prodId,
@@ -241,7 +247,8 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
         meter_step: meterStep,
         max_order_meter: maxMeter,
         stock_meter: stockMeter,
-        stock_status: p.stock_status || (stockMeter > 0 ? 'instock' : 'outofstock'),
+        track_stock: trackStock,
+        stock_status: p.stock_status || (stockMeter === null || stockMeter > 0 ? 'instock' : 'outofstock'),
         has_variants: isVariable ? 1 : 0,
         main_image_url: mainImageUrl,
         images: images.length > 0 ? images : [mainImageUrl],
@@ -312,7 +319,10 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
                 const varId = `var-${vp.id}-${v.id}`;
                 const varPrice = Number(v.regular_price || v.price || vp.regular_price || vp.price || 0);
                 const varDiscount = v.sale_price ? Number(v.sale_price) : null;
-                const varStock = v.manage_stock && v.stock_quantity !== null ? Number(v.stock_quantity) : null;
+                // Varyasyon stoğu: takip açıksa gerçek metre; tükendiyse 0; takip kapalıysa takipsiz (null)
+                const varOut = v.stock_status === 'outofstock';
+                const varManaged = !!v.manage_stock && v.stock_quantity !== null && v.stock_quantity !== undefined;
+                const varStock: number | null = varOut ? 0 : varManaged ? Math.max(0, Number(v.stock_quantity)) : null;
                 const varImage = v.image?.src || vp.images?.[0]?.src || '/placeholder.jpg';
 
                 const attrTitle = Array.isArray(v.attributes) && v.attributes.length > 0
@@ -327,6 +337,8 @@ export async function runWooCommerceSync(options: SyncOptions = {}, onProgress?:
                   price: varPrice,
                   discount_price: varDiscount,
                   stock_meter: varStock,
+                  track_stock: varOut || varManaged ? 1 : 0,
+                  stock_status: v.stock_status || 'instock',
                   image_url: varImage,
                   is_active: 1,
                   created_at: v.date_created || new Date().toISOString(),
