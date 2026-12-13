@@ -9,7 +9,9 @@ import { useAuth } from '@/components/storefront/UserContext';
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect') || '/hesabim';
+  // Yalnızca site içi adreslere yönlendir (dış sitelere yönlendirme engellenir)
+  const rawRedirect = searchParams.get('redirect') || '';
+  const redirectUrl = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/hesabim';
 
   const { login } = useAuth();
   const [email, setEmail] = useState('');

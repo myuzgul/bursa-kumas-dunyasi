@@ -11,10 +11,10 @@ interface OrderSuccessPageProps {
 }
 
 export default function OrderSuccessPage({ searchParams }: OrderSuccessPageProps) {
-  const orderNumber = searchParams.order || '12354';
+  const orderNumber = searchParams.order || '';
   
   const db = dbRepo.read();
-  const order = db.orders?.find((o: any) => o.order_number === orderNumber || o.id === orderNumber);
+  const order = orderNumber ? db.orders?.find((o: any) => o.order_number === orderNumber || o.id === orderNumber) : null;
   const rawItems = order ? (db.order_items?.filter((i: any) => i.order_id === order.id) || []) : [];
   const categories = db.categories || [];
   const products = db.products || [];

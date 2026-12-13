@@ -1,8 +1,11 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
 
-export async function GET() {
+export async function GET(__req: Request) {
+  const __adminGuard = await requireAdmin(__req);
+  if (__adminGuard.response) return __adminGuard.response;
   const db = dbRepo.read();
 
   // Initialize high-level hierarchical menus (similar to Yazar Perde) if empty
@@ -70,6 +73,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const db = dbRepo.read();
@@ -141,6 +146,8 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

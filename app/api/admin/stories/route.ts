@@ -1,7 +1,10 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { getStories, createStory, updateStory, deleteStory } from '@/lib/services/stories';
 
-export async function GET() {
+export async function GET(__req: Request) {
+  const __adminGuard = await requireAdmin(__req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const stories = getStories();
     return NextResponse.json({ success: true, stories });
@@ -11,6 +14,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const __adminGuard = await requireAdmin(request);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await request.json();
     const created = createStory(body);
@@ -25,6 +30,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const __adminGuard = await requireAdmin(request);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await request.json();
     const { id, ...updates } = body;
@@ -43,6 +50,8 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const __adminGuard = await requireAdmin(request);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

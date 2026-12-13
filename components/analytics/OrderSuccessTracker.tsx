@@ -14,6 +14,9 @@ export function OrderSuccessTracker({ orderNumber, order, items = [] }: OrderSuc
   useEffect(() => {
     // Gerçek bir sipariş yoksa (sayfa doğrudan açıldıysa) Purchase gönderme; reklam verisini bozmasın
     if (!orderNumber || !order || typeof window === 'undefined') return;
+    // Yalnızca yeni verilmiş siparişlerde (son 6 saat) Purchase gönder; eski sipariş linkleri reklam verisini bozmasın
+    const createdAt = Date.parse(order.created_at || '');
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > 6 * 3600 * 1000) return;
 
     const storageKey = `bkd_tracked_purchase_${orderNumber}`;
     const alreadyTracked = sessionStorage.getItem(storageKey);

@@ -200,11 +200,6 @@ export const Footer: React.FC = () => {
                   Gizlilik ve Çerez Politikası
                 </Link>
               </li>
-              <li>
-                <Link href="/admin" className="hover:text-amber-400 transition">
-                  Yönetim Paneli
-                </Link>
-              </li>
             </ul>
           </div>
         </div>

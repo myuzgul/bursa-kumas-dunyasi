@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
@@ -5,6 +6,8 @@ import { logAuditAction } from '@/lib/services/auditLogger';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { id } = body;

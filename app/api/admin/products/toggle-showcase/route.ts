@@ -1,7 +1,10 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { toggleProductShowcase, updateProductShowcaseOrder } from '@/lib/services/showcaseSettings';
 
 export async function POST(request: NextRequest) {
+  const __adminGuard = await requireAdmin(request);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await request.json();
     const { productId, isFeatured, orderIndex } = body;

@@ -1,8 +1,11 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/db/repo';
 
 // GET Customer Detail for Admin
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const customerId = params.id;
     const db = readDb();
@@ -49,6 +52,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 // PUT Update Customer Account Status (Active, Blocked)
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const customerId = params.id;
     const body = await req.json();

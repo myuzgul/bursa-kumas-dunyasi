@@ -1,7 +1,10 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { readDb } from '@/lib/db/repo';
 
 export async function GET(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(req.url);
     const page = parseInt(searchParams.get('page') || '1', 10);

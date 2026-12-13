@@ -386,8 +386,14 @@ export default function CheckoutPage() {
             setIsSubmitting(false);
             return;
           }
-        } catch (paytrErr) {
+          throw new Error(tokenData.message || 'Ödeme sayfası açılamadı.');
+        } catch (paytrErr: any) {
           console.error('PayTR token request error:', paytrErr);
+          // Kart ödemesi başlatılamadı: siparişi "tamamlandı" göstermeden müşteriyi bilgilendir
+          throw new Error(
+            `Siparişiniz (#${data.order.order_number}) oluşturuldu ancak kart ödeme sayfası açılamadı. ` +
+              'Lütfen birkaç dakika sonra tekrar deneyin veya WhatsApp / telefon ile bize ulaşın.'
+          );
         }
       }
 

@@ -34,7 +34,9 @@ export default function HomePage() {
   }));
   const showcaseCategories = (db.categories?.filter((c: any) => c.is_active === 1 && c.is_featured_home === 1) || [])
     .sort((a: any, b: any) => (a.display_order || 0) - (b.display_order || 0));
-  const reviews = (db.reviews?.filter((r: any) => r.is_approved === 1) || [])
+  // Yalnızca yayındaki ürünlere ait (veya genel) onaylı yorumlar; kaldırılmış/deneme ürünlerine ait yorumlar gösterilmez
+  const activeProductIds = new Set((db.products || []).filter((p: any) => p.is_active === 1).map((p: any) => p.id));
+  const reviews = (db.reviews?.filter((r: any) => r.is_approved === 1 && (!r.product_id || activeProductIds.has(r.product_id))) || [])
     .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
     .slice(0, 6);
 
@@ -135,10 +137,10 @@ export default function HomePage() {
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Leke Tutmaz & Pet-Friendly Dokuma
+                Seçkin Giyimlik Kumaşlar
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Su itici nano apre ve 60.000 Martindale aşınma testli kumaşlarımız; çocuklu ve evcil hayvanlı aileler için uzun yıllar dayanıklılık sağlar.
+                Viskon, keten, krep, ayrobin, tensel, modal ve müslin; yerli ve ithal yüzlerce kumaşı tek adreste, metre ile uygun fiyata bulun.
               </p>
             </div>
 
@@ -147,10 +149,10 @@ export default function HomePage() {
                 <Truck className="w-6 h-6" />
               </div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Aynı Gün Kargoya Teslim (MNG / PTT)
+                Hızlı Kargo (MNG / PTT)
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Hafta içi 14:00&apos;e kadar verilen siparişler aynı gün kesilip özel ambalajında kargoya teslim edilir. Anlık SMS ve e-posta ile takip edilir.
+                Siparişleriniz özenle kesilip paketlenerek en kısa sürede kargoya verilir. Kargonuzu Sipariş Takip sayfasından sipariş numaranızla izleyebilirsiniz.
               </p>
             </div>
           </div>

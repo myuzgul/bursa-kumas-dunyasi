@@ -1,8 +1,11 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/db/repo';
 
 // GET all reviews with product details
 export async function GET(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const db = readDb();
     const reviews = db.reviews || [];
@@ -29,6 +32,8 @@ export async function GET(req: NextRequest) {
 
 // PUT update review status (approve, reject)
 export async function PUT(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { id, is_approved } = body;
@@ -61,6 +66,8 @@ export async function PUT(req: NextRequest) {
 
 // DELETE review
 export async function DELETE(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { recordSearch } from '@/lib/services/liveStats';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -60,6 +61,30 @@ const LEGACY_ID_MAP: Record<string, string[]> = {
   'cat-195': ['cat-nevresimlik'],
   'cat-nevresimlik': ['cat-195'],
 };
+
+export function generateMetadata({ params }: CategoryPageProps): Metadata {
+  const slug = params.slug;
+  if (slug === 'tum-kumaslar') {
+    return {
+      title: 'Tüm Kumaş Çeşitleri - Metre ile Kumaş',
+      description: 'Viskon, oduncu, keten, tensel, ayrobin, krep, modal ve müslin kumaşları metre bazında uygun fiyatlarla satın alın.',
+      alternates: { canonical: '/kategori/tum-kumaslar' },
+    };
+  }
+  const db: any = dbRepo.readCatalog();
+  const cat = (db.categories || []).find((c: any) => c.slug === slug);
+  const name = cat?.name || slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const description = String(cat?.meta_description || cat?.description || `${name} metre bazında en uygun fiyatlarla Bursa Kumaş Dünyası'nda.`)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .substring(0, 160);
+  return {
+    title: cat?.meta_title ? String(cat.meta_title).replace(/\s*[-|]\s*Bursa Kumaş Dünyası\s*$/i, '') : `${name} - Metre Fiyatları`,
+    description,
+    alternates: { canonical: `/kategori/${slug}` },
+  };
+}
 
 export default function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const db = dbRepo.readCatalog();

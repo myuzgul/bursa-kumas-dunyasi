@@ -1,6 +1,11 @@
 import { dbRepo, DatabaseData } from './repo';
 
 export function seedDatabase(): void {
+  // Hızlı kontrol: her sayfa açılışında tüm veritabanını kopyalamamak için hafif katalog okunur
+  const catalog: any = dbRepo.readCatalog();
+  if (catalog.products && catalog.products.length > 0) {
+    return;
+  }
   const current = dbRepo.read();
   // If already seeded with products, don't overwrite unless empty
   if (current.products && current.products.length > 0) {

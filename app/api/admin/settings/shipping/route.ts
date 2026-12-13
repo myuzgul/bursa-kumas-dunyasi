@@ -1,8 +1,11 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/db/repo';
 import { DEFAULT_SHIPPING_SETTINGS } from '@/lib/services/shippingSettings';
 
-export async function GET() {
+export async function GET(__req: Request) {
+  const __adminGuard = await requireAdmin(__req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const db = readDb();
     const settings = db.shipping_settings || DEFAULT_SHIPPING_SETTINGS;
@@ -13,6 +16,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { 
@@ -78,5 +83,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   return PUT(req);
 }

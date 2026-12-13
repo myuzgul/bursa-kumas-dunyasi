@@ -295,7 +295,8 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     tax_total: taxTotal,
     grand_total: grandTotal,
     status: 'Siparis_Alindi',
-    payment_status: paymentMethod === 'paytr' ? 'paid' : 'pending',
+    // Kartla ödemede sipariş, PayTR ödemenin alındığını bildirene kadar 'pending' kalır
+    payment_status: 'pending',
     payment_method: paymentMethod,
     order_notes: params.customer.orderNotes || '',
     carrier_name: selectedCarrier ? selectedCarrier.label : '',

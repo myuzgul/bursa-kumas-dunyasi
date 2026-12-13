@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   const db = dbRepo.read();
   const searchId = String(params.id);
   const order = db.orders?.find((o: any) => String(o.id) === searchId || String(o.order_number) === searchId);
@@ -38,6 +41,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const db = dbRepo.read();
@@ -80,6 +85,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const db = dbRepo.read();
     const searchId = String(params.id);

@@ -4,7 +4,7 @@ import { dbRepo } from '@/lib/db/repo';
 import { BookOpen, Calendar, User, ArrowRight } from 'lucide-react';
 
 export const metadata = {
-  title: 'Kumaş Rehberi & Tekstil Blogu | Bursa Kumaş Dünyası',
+  title: 'Kumaş Rehberi & Tekstil Blogu',
   description: 'Viskon, keten, tensel, ayrobin ve giyimlik kumaş rehberleri, bakım tavsiyeleri ve metre hesaplama ipuçları.',
 };
 

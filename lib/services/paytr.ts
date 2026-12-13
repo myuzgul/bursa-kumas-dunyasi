@@ -21,7 +21,11 @@ export function getPayTRConfig() {
     merchantId: paytr.merchant_id || process.env.PAYTR_MERCHANT_ID || '123456',
     merchantKey: paytr.merchant_key || process.env.PAYTR_MERCHANT_KEY || 'test_merchant_key_2026',
     merchantSalt: paytr.merchant_salt || process.env.PAYTR_MERCHANT_SALT || 'test_merchant_salt_2026',
-    isTest: Number(paytr.test_mode) === 1 || process.env.PAYTR_TEST_MODE !== 'false',
+    // Panelde seçim yapıldıysa o geçerli; yapılmadıysa .env (PAYTR_TEST_MODE=false → canlı)
+    isTest:
+      paytr.test_mode !== undefined && paytr.test_mode !== null && paytr.test_mode !== ''
+        ? Number(paytr.test_mode) === 1
+        : process.env.PAYTR_TEST_MODE !== 'false',
     maxInstallment: paytr.max_installment || 12,
     isActive: Number(paytr.is_active) === 1,
   };
@@ -100,11 +104,8 @@ export async function generatePayTRToken(params: PayTRTokenRequest): Promise<{ t
     }
   } catch (err: any) {
     console.error('PayTR get-token error:', err);
-    // Fallback to direct token if offline
-    return {
-      token: paytrToken,
-      iframeUrl: `https://www.paytr.com/odeme/guvenli/${paytrToken}`,
-    };
+    // Ödeme sayfası açılamadı: geçersiz bir sayfa göstermek yerine hatayı müşteriye bildir
+    throw new Error(err?.message || 'Ödeme sayfası şu an açılamadı.');
   }
 }
 

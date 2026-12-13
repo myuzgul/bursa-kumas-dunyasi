@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { convertToWebp } from '@/lib/services/imageOptimizer';
+import { getAuthenticatedUser, checkRateLimit } from '@/lib/auth';
 
 // Yalnızca görsel dosyalar kabul edilir
 const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.svg', '.heic', '.heif']);
@@ -20,6 +21,23 @@ export async function POST(req: Request) {
     const ext = (path.extname(file.name) || '.jpg').toLowerCase();
     if (!ALLOWED_EXT.has(ext)) {
       return NextResponse.json({ message: 'Sadece görsel dosyaları yüklenebilir (JPG, PNG, WEBP, GIF, AVIF, SVG).' }, { status: 400 });
+    }
+
+    // Yönetici dışındaki yüklemeler (ürün yorumu fotoğrafı): yalnızca fotoğraf, en fazla 8 MB,
+    // dakikada 10 dosya ve mutlaka WebP'ye çevrilerek kaydedilir (SVG/GIF gibi dosyalar kabul edilmez).
+    const auth = await getAuthenticatedUser(req).catch(() => null);
+    const isAdmin = auth?.role === 'admin';
+    if (!isAdmin) {
+      const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+      if (!checkRateLimit(`upload_${ip}`, 10, 60 * 1000).allowed) {
+        return NextResponse.json({ message: 'Çok fazla yükleme yapıldı. Lütfen biraz sonra tekrar deneyin.' }, { status: 429 });
+      }
+      if (!CONVERT_EXT.has(ext)) {
+        return NextResponse.json({ message: 'Sadece fotoğraf yüklenebilir (JPG, PNG, WEBP).' }, { status: 400 });
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        return NextResponse.json({ message: 'Fotoğraf en fazla 8 MB olabilir.' }, { status: 400 });
+      }
     }
 
     const bytes = await file.arrayBuffer();
@@ -46,6 +64,10 @@ export async function POST(req: Request) {
         finalExt = '.webp';
         converted = true;
       }
+    }
+
+    if (!isAdmin && !converted) {
+      return NextResponse.json({ message: 'Fotoğraf işlenemedi. Lütfen farklı bir fotoğraf deneyin.' }, { status: 400 });
     }
 
     const filename = `${stamp}${finalExt}`;

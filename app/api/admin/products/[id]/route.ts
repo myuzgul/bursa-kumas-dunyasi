@@ -1,9 +1,12 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   const { id } = params;
   const db = dbRepo.read();
 

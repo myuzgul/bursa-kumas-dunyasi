@@ -44,14 +44,6 @@ export const metadata: Metadata = {
     title: 'Bursa Kumaş Dünyası - Seçkin Metre Kumaş Satışı',
     description:
       'Viskon, keten, tensel, ayrobin, krep, oduncu, modal ve müslin kumaşlar en uygun metre fiyatlarıyla.',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80',
-        width: 1200,
-        height: 630,
-        alt: 'Bursa Kumaş Dünyası Premium Kumaş Koleksiyonu',
-      },
-    ],
   },
   icons: {
     icon: '/icon.svg',

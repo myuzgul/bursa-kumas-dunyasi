@@ -1,7 +1,10 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPaymentSettings, updatePaymentSettings } from '@/lib/services/paymentSettings';
 
-export async function GET() {
+export async function GET(__req: Request) {
+  const __adminGuard = await requireAdmin(__req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const settings = getPaymentSettings();
     return NextResponse.json({ success: true, settings });
@@ -11,6 +14,8 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const __adminGuard = await requireAdmin(request);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await request.json();
     const updated = updatePaymentSettings(body);

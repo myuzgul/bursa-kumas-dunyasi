@@ -1,8 +1,11 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { getInvoiceSettings } from '@/lib/services/invoice';
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   const db = dbRepo.read();
   const order = db.orders?.find((o: any) => o.id === params.id || o.order_number === params.id);
 

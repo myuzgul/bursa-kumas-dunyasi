@@ -5,6 +5,7 @@ import { dbRepo } from '@/lib/db/repo';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/utils/seo';
 import { parseYoutubeId, youtubeThumbnail } from '@/lib/utils/youtube';
+import { feedImageUrl } from '@/lib/services/metaFeed';
 
 // Sayfa 60 sn önbellekte tutulur; tıklayınca anında açılır, fiyat/stok değişikliği en geç 1 dk'da yansır
 export const revalidate = 60;
@@ -18,13 +19,23 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const product = db.products?.find((p: any) => p.slug === params.slug && p.is_active === 1);
   if (!product) return {};
 
+  const description = String(product.short_description || product.description || product.name || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .substring(0, 160);
   return {
-    title: `${product.name} - Metre Fiyatı | Bursa Kumaş Dünyası`,
-    description: product.short_description || product.description?.substring(0, 160),
+    // Site adı şablonla eklenir ("… | Bursa Kumaş Dünyası")
+    title: `${product.name} - Metre Fiyatı`,
+    description,
+    // Renk / reklam parametreli adresler (?v=, ?renk=, utm…) tek adrese toplanır
+    alternates: { canonical: `/urun/${product.slug}` },
     openGraph: {
       title: product.name,
-      description: product.short_description,
-      images: [{ url: product.main_image_url }],
+      description,
+      url: `/urun/${product.slug}`,
+      // WhatsApp / Facebook önizlemesi için JPEG
+      images: product.main_image_url ? [{ url: feedImageUrl(product.main_image_url) }] : undefined,
     },
   };
 }

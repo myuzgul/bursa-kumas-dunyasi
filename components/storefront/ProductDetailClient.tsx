@@ -340,9 +340,14 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
                 title="Müşteri değerlendirmelerine git"
               >
                 <div className="flex">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  ))}
+                  {[...Array(5)].map((_, i) => {
+                    // Yorum yoksa yıldızlar boş görünür (sahte 5 yıldız gösterilmez)
+                    const avg = reviewsList.length
+                      ? reviewsList.reduce((t: number, r: any) => t + Number(r.rating || 0), 0) / reviewsList.length
+                      : 0;
+                    const filled = i < Math.round(avg);
+                    return <Star key={i} className={`w-3.5 h-3.5 ${filled ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />;
+                  })}
                 </div>
                 <span className="text-slate-700 font-bold group-hover:text-blue-900 transition">
                   ({reviewsList.length} Değerlendirme)

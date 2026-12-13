@@ -2,7 +2,7 @@ import React from 'react';
 import { MapPin, Phone, Mail, MessageCircle, Clock } from 'lucide-react';
 
 export const metadata = {
-  title: 'İletişim | Bursa Kumaş Dünyası',
+  title: 'İletişim',
   description: 'Bursa Kumaş Dünyası iletişim bilgileri: adres, telefon, WhatsApp ve e-posta.',
 };
 
@@ -52,14 +52,6 @@ export default function ContactPage() {
             <div>
               <div className="font-bold text-slate-900">E-posta</div>
               <a href={`mailto:${EMAIL}`} className="hover:underline">{EMAIL}</a>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <MapPin className="w-5 h-5 text-blue-900 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-slate-900">Firma Bilgileri</div>
-              <div>FRK Bursa Kumaş Dünyası Tekstil Sanayi ve Ticaret Ltd. Şti.</div>
-              <div>Yıldırım Vergi Dairesi · VKN 3881893080</div>
             </div>
           </div>
           <div className="flex gap-3">

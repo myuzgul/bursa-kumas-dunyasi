@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Award, ShieldCheck, Truck, Scissors, Users, MapPin } from 'lucide-react';
 
 export const metadata = {
-  title: 'Hakkımızda & Fabrikamız | Bursa Kumaş Dünyası',
+  title: 'Hakkımızda & Fabrikamız',
   description: 'Bursa Kumaş Dünyası; Türkiye’nin tekstil başkenti Bursa’da geleneksel dokuma tecrübesini modern e-ticaret teknolojisiyle buluşturan tescilli kumaş markasıdır.',
 };
 

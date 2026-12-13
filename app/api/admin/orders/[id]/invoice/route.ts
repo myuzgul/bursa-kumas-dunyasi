@@ -1,9 +1,12 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { createParkBulutInvoice, buildInvoicePayloadFromOrder } from '@/lib/services/invoice';
 import { logAuditAction } from '@/lib/services/auditLogger';
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   const db = dbRepo.read();
   const order = db.orders?.find((o: any) => o.id === params.id || o.order_number === params.id);
 
@@ -24,6 +27,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const db = dbRepo.read();
     const order = db.orders?.find((o: any) => o.id === params.id || o.order_number === params.id);

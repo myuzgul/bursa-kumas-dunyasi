@@ -1,7 +1,7 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'İade, Değişim ve Metre Kesim Koşulları | Bursa Kumaş Dünyası',
+  title: 'İade, Değişim ve Metre Kesim Koşulları',
 };
 
 export default function ReturnPolicyPage() {

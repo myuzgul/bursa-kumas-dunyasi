@@ -145,7 +145,8 @@ export const CategoryShowcaseGrid: React.FC<CategoryShowcaseGridProps> = ({ init
                 src={cat.image || '/placeholder.jpg'}
                 alt={cat.name}
                 onError={(e) => {
-                  if (e.currentTarget.src !== '/placeholder.jpg') {
+                  // src tam adres döner (http://…/placeholder.jpg); sonsuz döngüyü önlemek için sonu kontrol edilir
+                  if (!e.currentTarget.src.endsWith('/placeholder.jpg')) {
                     e.currentTarget.src = '/placeholder.jpg';
                   }
                 }}

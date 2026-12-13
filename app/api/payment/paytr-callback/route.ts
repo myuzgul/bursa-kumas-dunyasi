@@ -30,8 +30,29 @@ export async function POST(request: NextRequest) {
     const db = dbRepo.read();
     const order = db.orders.find((o: any) => o.order_number === merchant_oid);
 
+    // Ödenen tutar sipariş tutarından az ise ödeme kabul edilmez
+    const paidKurus = Number(formData.get('payment_amount') || total_amount);
+    const amountOk = !order || paidKurus + 1 >= Math.round(Number(order.grand_total) * 100);
+
+    if (order && order.payment_status === 'paid') {
+      // Aynı bildirim tekrar gelebilir; ödenmiş sipariş değiştirilmez
+      return new Response('OK', { status: 200 });
+    }
+
     if (order) {
-      if (status === 'success') {
+      if (status === 'success' && !amountOk) {
+        order.payment_status = 'failed';
+        order.updated_at = new Date().toISOString();
+        db.order_status_history.unshift({
+          id: `hist-${Date.now()}`,
+          order_id: order.id,
+          old_status: order.status,
+          new_status: order.status,
+          changed_by: 'PayTR Webhook',
+          notes: `DİKKAT: Ödenen tutar (${(paidKurus / 100).toFixed(2)} TL) sipariş tutarından az. Ödeme kabul edilmedi, kontrol edin.`,
+          created_at: new Date().toISOString(),
+        });
+      } else if (status === 'success') {
         order.payment_status = 'paid';
         order.payment_method = 'paytr';
         order.updated_at = new Date().toISOString();

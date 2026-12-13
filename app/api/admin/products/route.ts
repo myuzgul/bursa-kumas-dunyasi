@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
@@ -6,6 +7,8 @@ import { normalizeYoutubeUrl } from '@/lib/utils/youtube';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   const { searchParams } = new URL(req.url);
   const page = parseInt(searchParams.get('page') || '1');
   const limitParam = searchParams.get('limit') || '20';
@@ -94,6 +97,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const db = dbRepo.read();
@@ -238,6 +243,8 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const db = dbRepo.read();
@@ -368,6 +375,8 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -429,6 +438,8 @@ export async function DELETE(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { id, is_active, stock_meter, reason } = body;

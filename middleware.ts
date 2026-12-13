@@ -1,5 +1,47 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { jwtVerify } from 'jose';
+
+// Oturum anahtarı (lib/auth ile aynı). Sunucuda .env.local içinde JWT_SECRET tanımlanmalıdır.
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'bursa-kumas-dunyasi-super-secure-production-secret-2026-key'
+);
+
+// Mağaza sayfalarının da kullandığı, girişsiz erişilebilen yönetim uçları
+function isPublicAdminApi(path: string, method: string) {
+  if (method === 'GET' && (path === '/api/admin/categories' || path === '/api/admin/tracking-settings')) return true;
+  // Ürün yorumlarına müşteri fotoğrafı yükleme (uç kendi içinde sınırlandırılır)
+  if (method === 'POST' && path === '/api/admin/upload') return true;
+  return false;
+}
+
+async function isAdminRequest(req: NextRequest) {
+  const token = req.cookies.get('bkd_token')?.value;
+  if (!token) return false;
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    return payload?.role === 'admin';
+  } catch {
+    return false;
+  }
+}
+
+/** Yönetim paneli ve yönetim API'leri: yalnızca yönetici girişiyle */
+async function adminGate(req: NextRequest): Promise<NextResponse | null> {
+  const { pathname } = req.nextUrl;
+  const isApi = pathname.startsWith('/api/admin');
+  const isPanel = pathname === '/admin' || pathname.startsWith('/admin/');
+  if (!isApi && !isPanel) return null;
+  if (isApi && isPublicAdminApi(pathname.replace(/\/+$/, ''), req.method)) return NextResponse.next();
+  if (await isAdminRequest(req)) return NextResponse.next();
+  if (isApi) {
+    return NextResponse.json({ message: 'Bu işlem için yönetici girişi gereklidir. Lütfen tekrar giriş yapın.' }, { status: 401 });
+  }
+  const url = req.nextUrl.clone();
+  url.pathname = '/auth/giris';
+  url.search = `?redirect=${encodeURIComponent(pathname + req.nextUrl.search)}`;
+  return NextResponse.redirect(url, 307);
+}
 
 /**
  * Eski WooCommerce adreslerinden yeni adreslere KALICI (301) yönlendirmeler.
@@ -51,7 +93,10 @@ function redirect(req: NextRequest, pathname: string, params?: URLSearchParams) 
   return NextResponse.redirect(url, 301);
 }
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
+  const gate = await adminGate(req);
+  if (gate) return gate;
+
   const { pathname, searchParams } = req.nextUrl;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const lower = path.toLowerCase();
@@ -122,5 +167,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Next.js dosyaları, API, yüklenen görseller ve eski görsel/katalog adresleri (route ile sunulur) hariç
-  matcher: ['/((?!_next/|api/|uploads/|wp-content/|feed-img/|favicon|icon|robots.txt|sitemap.xml).*)'],
+  matcher: ['/((?!_next/|api/|uploads/|wp-content/|feed-img/|favicon|icon|robots.txt|sitemap.xml).*)', '/api/admin/:path*'],
 };

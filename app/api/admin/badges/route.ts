@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 
@@ -102,7 +103,9 @@ const defaultBadges = [
   },
 ];
 
-export async function GET() {
+export async function GET(__req: Request) {
+  const __adminGuard = await requireAdmin(__req);
+  if (__adminGuard.response) return __adminGuard.response;
   const db = dbRepo.read();
   let badges = db.product_badges;
 
@@ -119,6 +122,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { title, bg_color, text_color, icon_name, position, display_order, is_active } = body;
@@ -165,6 +170,8 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { id, title, bg_color, text_color, icon_name, position, display_order, is_active } = body;
@@ -199,6 +206,8 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -220,6 +229,8 @@ export async function DELETE(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const __adminGuard = await requireAdmin(req);
+  if (__adminGuard.response) return __adminGuard.response;
   try {
     const body = await req.json();
     const { id, is_active } = body;
