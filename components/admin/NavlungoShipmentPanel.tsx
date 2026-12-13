@@ -148,7 +148,9 @@ export const NavlungoShipmentPanel: React.FC<{ orderId: string; paymentMethod?: 
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Desi ({info.total_meters} m kumaş)</label>
-            <input type="number" step="0.1" min="0.1" value={desi} onChange={(e) => setDesi(e.target.value)} className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold" />
+            <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700" title="Tüm gönderiler otomatik 1 desi gönderilir">
+              1 desi (sabit)
+            </div>
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Koli Sayısı</label>

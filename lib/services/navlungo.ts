@@ -276,9 +276,11 @@ export function resolveCityDistrict(addr: any) {
   return { city: String(a.city || '').trim(), district: String(a.district || '').trim() || String(a.city || '').trim() };
 }
 
-export function suggestDesi(totalMeters: number, s?: NavlungoSettings) {
-  const st = s || getNavlungoSettings();
-  return Math.max(st.min_desi, Math.ceil(Number(totalMeters || 0) * st.desi_per_meter * 10) / 10);
+/** Tüm gönderiler sabit 1 desi olarak bildirilir */
+export const FIXED_DESI = 1;
+
+export function suggestDesi(_totalMeters?: number, _s?: NavlungoSettings) {
+  return FIXED_DESI;
 }
 
 /** Ödeme yöntemine göre kapıda ödeme tipi: 1 = nakit, 2 = kart, '' = yok */
@@ -327,7 +329,8 @@ export async function createPost(input: CreatePostInput) {
       post_code: String(addr.postalCode || ''),
     },
     post: {
-      desi: Number(input.desi.toFixed(2)),
+      // Her gönderi 1 desi (ekrandan farklı bir değer gelse bile)
+      desi: FIXED_DESI,
       package_count: Math.max(1, Math.floor(input.packageCount || 1)),
       note: String(input.note || `Sipariş #${o.order_number}`).slice(0, 200),
       ...(codType ? { price: Number(Number(o.grand_total || 0).toFixed(2)) } : {}),
