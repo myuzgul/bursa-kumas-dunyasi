@@ -182,7 +182,7 @@ function BulkPrintContent() {
 
                     <div className="bg-emerald-50 text-emerald-900 px-3 py-1 rounded-lg border border-emerald-300">
                       <span className="text-emerald-700 text-[10px] block font-sans font-bold uppercase">Ödeme Durumu</span>
-                      <strong className="font-bold">{getPaymentMethodLabel(order.payment_method)} (Ödendi)</strong>
+                      <strong className="font-bold">{getPaymentMethodLabel(order.payment_method)}</strong>
                     </div>
                   </div>
                 </div>

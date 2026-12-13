@@ -233,7 +233,7 @@ export default function AdminOrderDetailPage() {
               <option value="Siparis_Alindi">Sipariş Alındı</option>
               <option value="Hazirlaniyor">Hazırlanıyor / Kesimde</option>
               <option value="Cikti_Alindi">Çıktı Alındı (Fatura Oluştur)</option>
-              <option value="Kargoya_Verildi">Kargoya Verildi (takip no varsa müşteriye SMS)</option>
+              <option value="Kargoya_Verildi">Kargoya Verildi</option>
               <option value="Teslim_Edildi">Teslim Edildi</option>
               <option value="Iptal_Edildi">İptal Edildi</option>
             </select>
@@ -424,7 +424,7 @@ export default function AdminOrderDetailPage() {
 
                   <div className="bg-emerald-50 text-emerald-900 px-3 py-1 rounded-lg border border-emerald-300">
                     <span className="text-emerald-700 text-[10px] block font-sans font-bold uppercase">Ödeme Durumu</span>
-                    <strong className="font-bold">{getPaymentMethodLabel(order.payment_method)} (Ödendi)</strong>
+                    <strong className="font-bold">{getPaymentMethodLabel(order.payment_method)}</strong>
                   </div>
                 </div>
               </div>

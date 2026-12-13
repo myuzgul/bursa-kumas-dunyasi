@@ -71,7 +71,7 @@ export default function OrderSuccessPage({ searchParams }: OrderSuccessPageProps
 
         <div className="flex items-center gap-3 text-xs text-slate-600">
           <Truck className="w-5 h-5 text-blue-600 flex-shrink-0" />
-          <span>Kargo takip numaranız SMS ile gönderilecektir.</span>
+          <span>Siparişiniz kargoya verildiğinde takip bilgisi e-posta adresinize gönderilecektir.</span>
         </div>
 
         <div className="flex items-center gap-3 text-xs text-slate-600">
