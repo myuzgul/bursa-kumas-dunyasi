@@ -5,10 +5,10 @@
  *
  * Sunucuda çalıştırın (alan adı hâlâ eski siteyi gösterirken):
  *   node scripts/verify-migration.mjs
- * İsteğe bağlı: node scripts/verify-migration.mjs http://127.0.0.1:5000
+ * İsteğe bağlı: node scripts/verify-migration.mjs http://127.0.0.1:3000
  */
 const OLD = 'https://bursakumasdunyasi.com';
-const NEW = (process.argv[2] || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+const NEW = (process.argv[2] || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const FEED_PATH = '/wp-content/uploads/wpwoof-feed/xml/aktif-katalog.xml';
 
 const text = async (url) => {

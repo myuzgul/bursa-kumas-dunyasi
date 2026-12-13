@@ -1,3 +1,4 @@
+import { sendOrderConfirmationEmails } from '@/lib/services/orderEmails';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyPayTRCallback } from '@/lib/services/paytr';
 import { dbRepo } from '@/lib/db/repo';
@@ -82,6 +83,11 @@ export async function POST(request: NextRequest) {
       }
 
       dbRepo.write(db);
+
+      if (order.payment_status === 'paid') {
+        const items = (db.order_items || []).filter((i: any) => i.order_id === order.id);
+        sendOrderConfirmationEmails(order, items);
+      }
     }
 
     // PayTR requires plain 'OK' response

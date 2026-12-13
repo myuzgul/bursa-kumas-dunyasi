@@ -4,7 +4,8 @@ import { computeOrderTotals } from './cartQuote';
 import { resolveAcceptedOutlet, buildOutletOrderLine, commitOutletSale, releaseOutletSale } from './outlet';
 import { onOrderCreated } from './liveStats';
 import { getCostMap } from './productCosts';
-import { sendEmailNotification, sendSmsNotification } from './notifications';
+import { sendSmsNotification } from './notifications';
+import { sendOrderConfirmationEmails, sendOrderShippedEmail } from './orderEmails';
 import { getPublicCarriers, codTypeFor } from './navlungo';
 import { createParkBulutInvoice, buildInvoicePayloadFromOrder } from './invoice';
 
@@ -379,12 +380,9 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
   onOrderCreated(newOrder, params.analyticsSid);
 
   // Send notifications
-  sendEmailNotification({
-    recipientEmail: params.customer.email,
-    subject: `Bursa Kumaş Dünyası – Siparişiniz Alındı (#${orderNumber})`,
-    templateType: 'ORDER_CONFIRMATION',
-    bodyText: `Sayın ${params.customer.fullName}, #${orderNumber} numaralı kumaş siparişiniz başarıyla alınmıştır. En kısa sürede kesilerek kargoya verilecektir.`,
-  });
+  // Müşteriye sipariş onayı + mağazaya yeni sipariş e-postası (arka planda; siparişi bekletmez)
+  // Kartla ödemede e-posta, ödeme PayTR'den onaylanınca gönderilir
+  if (paymentMethod !== 'paytr') sendOrderConfirmationEmails(newOrder, orderItemsData);
 
   return {
     success: true,
@@ -412,6 +410,9 @@ export async function updateOrderStatus(orderId: string, newStatus: string, admi
 
   // Kargoya verildi: kargo kaydı Navlungo üzerinden açılır (sipariş detayı > Navlungo ile Kargo Oluştur).
   // Takip bilgisi varsa müşteriye SMS gönderilir.
+  if (newStatus === 'Kargoya_Verildi' && oldStatus !== 'Kargoya_Verildi') {
+    sendOrderShippedEmail(order);
+  }
   if (newStatus === 'Kargoya_Verildi' && oldStatus !== 'Kargoya_Verildi' && order.tracking_number) {
     sendSmsNotification({
       phoneNumber: order.customer_phone,

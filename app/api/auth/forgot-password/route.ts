@@ -1,3 +1,4 @@
+import { sendEmailNotification, emailLayout } from '@/lib/services/notifications';
 import { NextRequest, NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/db/repo';
 import { 
@@ -32,11 +33,8 @@ export async function POST(req: NextRequest) {
       (u: any) => u.email.toLowerCase() === cleanEmail && u.account_status !== 'deleted'
     );
 
-    let demoToken = null;
-
     if (user && user.account_status !== 'blocked') {
       const { token, tokenHash } = generateSecureToken();
-      demoToken = token;
       user.reset_password_token_hash = tokenHash;
       user.reset_password_token_expires_at = new Date(Date.now() + 3600 * 1000).toISOString(); // 1 hour
       user.updated_at = new Date().toISOString();
@@ -54,13 +52,28 @@ export async function POST(req: NextRequest) {
 
       writeDb(db);
       logSecurityEvent(user.id, 'forgot_password_requested', ip, userAgent, 'success');
+
+      // Sıfırlama bağlantısı YALNIZCA e-postayla gönderilir (cevapta asla dönmez)
+      const link = `https://bursakumasdunyasi.com/auth/sifre-sifirla?token=${token}`;
+      sendEmailNotification({
+        recipientEmail: cleanEmail,
+        recipientName: user.full_name,
+        subject: 'Bursa Kumaş Dünyası - Şifre Sıfırlama',
+        templateType: 'ADMIN_ALERT',
+        bodyText: `Şifrenizi sıfırlamak için bağlantı (1 saat geçerlidir): ${link}\nBu talebi siz yapmadıysanız bu e-postayı dikkate almayınız.`,
+        bodyHtml: emailLayout(
+          'Şifre Sıfırlama',
+          `<p style="font-size:14px;line-height:1.6">Şifrenizi sıfırlamak için aşağıdaki düğmeye tıklayın. Bağlantı 1 saat geçerlidir.</p>
+           <p><a href="${link}" style="display:inline-block;background:#7a1430;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Şifremi Sıfırla</a></p>
+           <p style="font-size:12px;color:#64748b">Bu talebi siz yapmadıysanız bu e-postayı dikkate almayınız.</p>`
+        ),
+      }).catch(() => {});
     }
 
     // Always generic message to prevent email enumeration
     return NextResponse.json({
       success: true,
       message: 'Eğer bu e-posta adresi sistemimizde kayıtlı ise, şifre sıfırlama bağlantısı gönderilmiştir.',
-      demo_token: demoToken,
     });
   } catch (err: any) {
     return NextResponse.json({ message: 'İşlem sırasında bir hata oluştu.' }, { status: 500 });

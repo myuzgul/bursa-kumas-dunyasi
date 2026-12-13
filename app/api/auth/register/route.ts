@@ -1,3 +1,4 @@
+import { sendEmailNotification, emailLayout } from '@/lib/services/notifications';
 import { NextRequest, NextResponse } from 'next/server';
 import { isSecureRequest } from '@/lib/auth';
 import { readDb, writeDb } from '@/lib/db/repo';
@@ -156,6 +157,23 @@ export async function POST(req: NextRequest) {
 
     // Log security event
     logSecurityEvent(newUserId, 'register', ip, userAgent, 'success', { email: cleanEmail });
+
+    // Hoş geldiniz + e-posta doğrulama
+    {
+      const link = `https://bursakumasdunyasi.com/auth/dogrula?token=${verifyToken}`;
+      sendEmailNotification({
+        recipientEmail: cleanEmail,
+        recipientName: newUser.full_name,
+        subject: 'Bursa Kumaş Dünyası - Hoş Geldiniz! E-Posta Adresinizi Doğrulayın',
+        templateType: 'ADMIN_ALERT',
+        bodyText: `Hesabınız oluşturuldu. E-posta adresinizi doğrulamak için: ${link}`,
+        bodyHtml: emailLayout(
+          'Hoş Geldiniz!',
+          `<p style="font-size:14px;line-height:1.6">Hesabınız oluşturuldu. E-posta adresinizi doğrulamak için tıklayın:</p>
+           <p><a href="${link}" style="display:inline-block;background:#7a1430;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">E-Postamı Doğrula</a></p>`
+        ),
+      }).catch(() => {});
+    }
 
     // 8. Sign JWT and Set HttpOnly Cookie
     const jwtToken = await signToken(

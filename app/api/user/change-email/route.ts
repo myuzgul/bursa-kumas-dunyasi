@@ -1,3 +1,4 @@
+import { sendEmailNotification, emailLayout } from '@/lib/services/notifications';
 import { NextRequest, NextResponse } from 'next/server';
 import { 
   getAuthenticatedUser, 
@@ -90,10 +91,28 @@ export async function POST(req: NextRequest) {
     writeDb(db);
     logSecurityEvent(user.id, 'email_change_requested', ip, userAgent, 'success', { new_email: cleanNewEmail });
 
+    const link = `https://bursakumasdunyasi.com/auth/dogrula?type=email-change&token=${token}`;
+    sendEmailNotification({
+      recipientEmail: cleanNewEmail,
+      subject: 'Bursa Kumaş Dünyası - Yeni E-Posta Adresinizi Onaylayın',
+      templateType: 'ADMIN_ALERT',
+      bodyText: `Yeni e-posta adresinizi onaylamak için: ${link}`,
+      bodyHtml: emailLayout(
+        'Yeni E-Posta Adresinizi Onaylayın',
+        `<p style="font-size:14px">Değişikliği tamamlamak için tıklayın (2 saat geçerli):</p>
+         <p><a href="${link}" style="display:inline-block;background:#7a1430;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">E-Postamı Onayla</a></p>`
+      ),
+    }).catch(() => {});
+    sendEmailNotification({
+      recipientEmail: user.email,
+      subject: 'Bursa Kumaş Dünyası - E-Posta Değişikliği Talebi',
+      templateType: 'ADMIN_ALERT',
+      bodyText: `Hesabınız için ${cleanNewEmail} adresine geçiş talebi alındı. Bu işlemi siz yapmadıysanız lütfen hemen şifrenizi değiştiriniz.`,
+    }).catch(() => {});
+
     return NextResponse.json({
       success: true,
       message: `Onay bağlantısı ${cleanNewEmail} adresine gönderildi. Lütfen yeni e-postanıza gelen bağlantıya tıklayarak değişikliği tamamlayınız.`,
-      demo_token: token,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'İşlem başarısız.' }, { status: 500 });

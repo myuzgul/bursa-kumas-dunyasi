@@ -4,7 +4,7 @@
 # Güvenli: önce nginx ayarlarını yedekler; test başarısız olursa eski ayarları geri yükler.
 set -u
 DOMAIN="bursakumasdunyasi.com"
-APP_PORT="5000"
+APP_PORT="3000"
 TS=$(date +%Y%m%d_%H%M%S)
 BACKUP="/root/nginx-yedek-$TS"
 
