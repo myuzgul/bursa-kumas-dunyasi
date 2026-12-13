@@ -103,6 +103,46 @@ export default function CheckoutPage() {
   }, []);
   const [paytrIframeUrl, setPaytrIframeUrl] = useState<string | null>(null);
 
+  // PayTR ödeme çerçevesinin yüksekliğini içeriğe göre ayarlayan resmi betik (iframeResizer)
+  const [paytrResizeOk, setPaytrResizeOk] = useState(true);
+  useEffect(() => {
+    if (!paytrIframeUrl || typeof window === 'undefined') return;
+    let cancelled = false;
+    const start = () => {
+      const w = window as any;
+      if (cancelled) return;
+      if (typeof w.iFrameResize === 'function') {
+        try {
+          w.iFrameResize({ checkOrigin: false }, '#paytriframe');
+          setPaytrResizeOk(true);
+          return;
+        } catch {}
+      }
+      setPaytrResizeOk(false);
+    };
+    const w = window as any;
+    if (typeof w.iFrameResize === 'function') {
+      // çerçeve DOM'a eklendikten sonra
+      setTimeout(start, 50);
+    } else {
+      const sc = document.createElement('script');
+      sc.src = 'https://www.paytr.com/js/iframeResizer.min.js';
+      sc.async = true;
+      sc.onload = start;
+      sc.onerror = () => !cancelled && setPaytrResizeOk(false);
+      document.body.appendChild(sc);
+    }
+    // Betik 5 sn içinde çalışmazsa çerçeve uzun ve kaydırılabilir olur
+    const t = setTimeout(() => {
+      const fr = document.getElementById('paytriframe') as HTMLIFrameElement | null;
+      if (fr && fr.offsetHeight <= 630 && typeof (window as any).iFrameResize !== 'function') setPaytrResizeOk(false);
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [paytrIframeUrl]);
+
   // Kupon girişi ve outlet fırsatı
   const [couponInput, setCouponInput] = useState(couponCode);
   const [couponFeedback, setCouponFeedback] = useState<{ success: boolean; message: string } | null>(null);
@@ -446,13 +486,14 @@ export default function CheckoutPage() {
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-h-[620px]">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          {/* Yükseklik, PayTR içeriğine göre otomatik ayarlanır (taksit seçenekleri açılınca "Ödeme Yap" düğmesi kesilmez) */}
           <iframe
             src={paytrIframeUrl}
             id="paytriframe"
             frameBorder="0"
-            scrolling="no"
-            style={{ width: '100%', minHeight: '620px' }}
+            scrolling={paytrResizeOk ? 'no' : 'yes'}
+            style={{ width: '100%', minHeight: '620px', height: paytrResizeOk ? undefined : '1150px' }}
             title="PayTR Ödeme Ekranı"
           />
         </div>
