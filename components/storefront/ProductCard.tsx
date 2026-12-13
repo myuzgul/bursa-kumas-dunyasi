@@ -116,17 +116,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between">
         <div>
           {/* Puan: yalnızca ürünün gerçek değerlendirmesi varsa gösterilir */}
-          {Number(product.review_count || 0) > 0 && Number(product.average_rating || 0) > 0 && (
+          {Number((product as any).review_count || 0) > 0 && Number((product as any).average_rating || 0) > 0 && (
             <div className="flex items-center gap-1 mb-1">
               <div className="flex text-amber-400">
                 {[...Array(5)].map((_, i) => (
                   <Star
                     key={i}
-                    className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${i < Math.round(Number(product.average_rating)) ? 'fill-amber-400' : 'text-slate-300'}`}
+                    className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${i < Math.round(Number((product as any).average_rating)) ? 'fill-amber-400' : 'text-slate-300'}`}
                   />
                 ))}
               </div>
-              <span className="text-[9px] sm:text-[10px] text-slate-400 font-medium">({Number(product.average_rating).toFixed(1)})</span>
+              <span className="text-[9px] sm:text-[10px] text-slate-400 font-medium">({Number((product as any).average_rating).toFixed(1)})</span>
             </div>
           )}
 
