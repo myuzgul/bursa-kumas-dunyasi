@@ -210,6 +210,16 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
     products.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
+  // Stokta olmayan kumaşlar her sıralamada listenin en altında gösterilir (kendi aralarındaki sıra korunur)
+  {
+    const outOfStock = (p: any) => {
+      if (p.stock_status === 'outofstock') return true;
+      const tracked = p.track_stock === 1 || (p.stock_meter !== null && p.stock_meter !== undefined && p.track_stock !== 0);
+      return tracked && Number(p.stock_meter || 0) <= 0;
+    };
+    products = [...products.filter((p: any) => !outOfStock(p)), ...products.filter((p: any) => outOfStock(p))];
+  }
+
   // Sayfalama: sayfa hızlı açılsın diye ürünler 48'er gösterilir (?sayfa=2 ...)
   const PER_PAGE = 48;
   const totalPages = Math.max(1, Math.ceil(products.length / PER_PAGE));

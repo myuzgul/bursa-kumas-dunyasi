@@ -273,10 +273,6 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     }
   };
 
-  const whatsappMessage = encodeURIComponent(
-    `Merhaba, bursakumasdunyasi.com üzerinden "${product.name}" (${selectedVariant ? selectedVariant.title : ''}) kumaşı hakkında bilgi almak istiyorum. Ürün Kodu: ${selectedVariant?.sku || product.sku}`
-  );
-
   const specs = typeof product.technical_specs === 'string'
     ? JSON.parse(product.technical_specs || '{}')
     : product.technical_specs || {};
@@ -525,16 +521,6 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
               </button>
             </div>
 
-            {/* WhatsApp Direct Support */}
-            <a
-              href={`https://wa.me/905423939816?text=${whatsappMessage}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition"
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-600" />
-              <span>WhatsApp ile Bu Kumaş Hakkında Bilgi Al</span>
-            </a>
           </div>
 
           {/* Trust Highlights */}
