@@ -9,6 +9,24 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+/** Gönderi Navlungo panelinden iptal edilmiş mi? (sitede iptal kaydı olmasa bile) */
+async function cancelledOnNavlungo(postNumber: string): Promise<boolean> {
+  try {
+    const st = await checkPost(postNumber);
+    const name = String(st.status_name || '').toLocaleLowerCase('tr');
+    return name.includes('iptal') || name.includes('cancel');
+  } catch (err: any) {
+    // Navlungo gönderiyi artık bulamıyorsa iptal edilmiş sayılır
+    return Number(err?.status) === 404 || /bulunamad|not found/i.test(String(err?.message || ''));
+  }
+}
+
+function markCancelled(o: any) {
+  o.navlungo = { ...o.navlungo, cancelled_at: new Date().toISOString() };
+  o.tracking_number = '';
+  o.tracking_url = '';
+}
+
 function findOrder(db: any, id: string) {
   return (db.orders || []).find((o: any) => String(o.id) === id || String(o.order_number) === id);
 }
@@ -59,7 +77,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       let order = findOrder(db, id);
       if (!order) throw new Error('Sipariş bulunamadı.');
       if (order.navlungo?.post_number && !order.navlungo?.cancelled_at) {
-        throw new Error(`Bu sipariş için zaten gönderi var (${order.navlungo.post_number}). Yenisi için önce iptal edin.`);
+        // Navlungo panelinden iptal edildiyse sitede de iptal sayılır ve yeni gönderi açılır
+        if (await cancelledOnNavlungo(order.navlungo.post_number)) {
+          db = dbRepo.read();
+          order = findOrder(db, id);
+          markCancelled(order);
+          dbRepo.write(db);
+        } else {
+          throw new Error(`Bu sipariş için zaten gönderi var (${order.navlungo.post_number}). Yenisi için önce iptal edin.`);
+        }
       }
       const picked = findCarrier(body.carrier_key || order.shipping_carrier_key || s.default_carrier) || findCarrier(s.default_carrier);
       if (!picked) throw new Error('Kargo firması seçilmedi.');
@@ -151,12 +177,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     if (body.action === 'cancel') {
-      await cancelPost(postNumber);
+      try {
+        await cancelPost(postNumber);
+      } catch (err) {
+        // Navlungo panelinden zaten iptal edildiyse sitede de iptal olarak işaretle
+        if (!(await cancelledOnNavlungo(postNumber))) throw err;
+      }
       const fresh = dbRepo.read();
       const o = findOrder(fresh, id);
-      o.navlungo = { ...o.navlungo, cancelled_at: new Date().toISOString() };
-      o.tracking_number = '';
-      o.tracking_url = '';
+      markCancelled(o);
       dbRepo.write(fresh);
       logAuditAction({
         adminEmail: guard.admin?.email || 'admin',
