@@ -206,6 +206,42 @@ export default function AdminOrdersManagementPage() {
   // Action: Bulk Print selected orders
   const handleBulkPrint = () => printOrders(selectedIds);
 
+  // Toplu kargo etiketi: seçilen siparişlerin Navlungo etiketleri tek PDF'te
+  const [labelsBusy, setLabelsBusy] = useState(false);
+  const printLabels = async (ids: string[]) => {
+    if (!ids.length || labelsBusy) return;
+    // Açılır pencere engeline takılmamak için pencere tıklama anında açılır, PDF hazır olunca içine yüklenir
+    const win = window.open('', '_blank');
+    if (win) win.document.write('<p style="font-family:sans-serif;padding:24px">Kargo etiketleri hazırlanıyor…</p>');
+    setLabelsBusy(true);
+    try {
+      const res = await fetch('/api/admin/orders/bulk-labels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const list = Array.isArray(data.skipped) && data.skipped.length ? `\n\n${data.skipped.join('\n')}` : '';
+        throw new Error((data.message || 'Etiketler alınamadı.') + list);
+      }
+      let skipped: string[] = [];
+      try {
+        skipped = JSON.parse(decodeURIComponent(res.headers.get('X-Skipped') || '%5B%5D'));
+      } catch {}
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      if (win) win.location.href = url;
+      else window.open(url, '_blank');
+      if (skipped.length) alert(`Bazı siparişlerin etiketi eklenemedi:\n\n${skipped.join('\n')}`);
+    } catch (e: any) {
+      if (win) win.close();
+      alert(e.message || 'Etiketler alınamadı.');
+    } finally {
+      setLabelsBusy(false);
+    }
+  };
+
   // Action: Toggle select all
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -459,6 +495,14 @@ export default function AdminOrdersManagementPage() {
             >
               <Truck className="w-3.5 h-3.5" />
               <span>Toplu Kargoya Ver</span>
+            </button>
+            <button
+              onClick={() => printLabels(selectedIds)}
+              disabled={labelsBusy}
+              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{labelsBusy ? 'Etiketler hazırlanıyor…' : 'Toplu Kargo Etiketi Yazdır'}</span>
             </button>
             <button
               onClick={handleBulkDelete}
@@ -925,7 +969,14 @@ export default function AdminOrdersManagementPage() {
                   ))}
                 </div>
                 {!bulkShipRunning && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => printLabels(bulkShipResults.filter((r) => r.ok).map((r) => r.id))}
+                      disabled={labelsBusy || !bulkShipResults.some((r) => r.ok)}
+                      className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    >
+                      <Printer className="w-4 h-4" /> {labelsBusy ? 'Etiketler hazırlanıyor…' : 'Kargo Etiketlerini Yazdır'}
+                    </button>
                     <button
                       onClick={() => printOrders(bulkShipResults.filter((r) => r.ok).map((r) => r.id))}
                       disabled={!bulkShipResults.some((r) => r.ok)}
