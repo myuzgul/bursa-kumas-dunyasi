@@ -261,6 +261,15 @@ export async function testConnection(settings?: NavlungoSettings) {
   return out;
 }
 
+/** Sadece rakam: 05xxxxxxxxx (Aras vb. taşıyıcılar telefonda boşluk / + kabul etmiyor) */
+export function digitsPhone(p: any) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.startsWith('90') && d.length === 12) d = d.slice(2);
+  if (d.startsWith('0') && d.length === 11) d = d.slice(1);
+  if (d.length !== 10) return String(p || '').replace(/\D/g, '');
+  return `0${d}`;
+}
+
 /** Telefonu Navlungo'nun beklediği "+90 5xx xxx xx xx" biçimine çevirir. */
 export function formatPhone(p: any) {
   let d = String(p || '').replace(/\D/g, '');
@@ -409,7 +418,8 @@ export async function createPost(input: CreatePostInput) {
     sender: { addressId: Number(s.sender_address_id) },
     recipient: {
       name: String(addr.fullName || o.customer_name || '').slice(0, 100),
-      phone: formatPhone(addr.phone || o.customer_phone),
+      // PTT eskisi gibi "+90 5xx ..." biçiminde; diğer firmalar (Aras) yalnızca rakam istiyor
+      phone: input.carrier.key === 'ptt' ? formatPhone(addr.phone || o.customer_phone) : digitsPhone(addr.phone || o.customer_phone),
       email: o.customer_email && !String(o.customer_email).startsWith('destek@') ? o.customer_email : '',
       address: String(addr.addressLine || '').slice(0, 250),
       country: 'tr',
@@ -428,7 +438,16 @@ export async function createPost(input: CreatePostInput) {
     custom_data_1: String(o.order_number || ''),
   };
 
-  const json = await call('POST', 'post/create', { platform: 'Bursa Kumaş Dünyası', posts: [post] }, s);
+  let json: any;
+  try {
+    json = await call('POST', 'post/create', { platform: 'Bursa Kumaş Dünyası', posts: [post] }, s);
+  } catch (err: any) {
+    // Navlungo telefon biçimini reddederse diğer biçimle bir kez daha dene
+    if (!(err instanceof NavlungoError) || !/telefon|phone/i.test(err.message)) throw err;
+    const raw = addr.phone || o.customer_phone;
+    post.recipient.phone = post.recipient.phone === formatPhone(raw) ? digitsPhone(raw) : formatPhone(raw);
+    json = await call('POST', 'post/create', { platform: 'Bursa Kumaş Dünyası', posts: [post] }, s);
+  }
   const data = Array.isArray(json?.data) ? json.data[0] : json?.data;
   if (!data?.post_number) throw new NavlungoError(`Gönderi oluşturuldu ancak gönderi numarası alınamadı: ${JSON.stringify(json).slice(0, 300)}`);
   return {
