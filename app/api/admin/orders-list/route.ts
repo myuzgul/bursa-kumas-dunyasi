@@ -60,13 +60,18 @@ function getIndex(): Index {
   const cached: Index | undefined = g.__bkdOrderIndex;
   if (cached && mtime && cached.mtime === mtime && cached.size === size) return cached;
 
-  const db = dbRepo.read();
-  // Tek seferlik düzeltme: eski siteden gelen "TR34" gibi il kodlarını il adına çevir
-  if (normalizeOrderAddresses(db) > 0) {
-    dbRepo.write(db);
-    const st = fs.statSync(file);
-    mtime = st.mtimeMs;
-    size = st.size;
+  // Hızlı yol: veritabanı en son bu sunucu tarafından yazıldıysa, yazılan veri doğrudan kullanılır
+  // (100 MB'lık dosyayı yeniden açıp kopyalamaya gerek yok). Değilse dosyadan okunur.
+  let db: any = dbRepo.readOrderSlices();
+  if (!db) {
+    db = dbRepo.read();
+    // Tek seferlik düzeltme: eski siteden gelen "TR34" gibi il kodlarını il adına çevir
+    if (normalizeOrderAddresses(db) > 0) {
+      dbRepo.write(db);
+      const st = fs.statSync(file);
+      mtime = st.mtimeMs;
+      size = st.size;
+    }
   }
   // Kartla ödemesi tamamlanmamış (yarıda bırakılmış) siparişler listede gösterilmez
   const orders = [...(db.orders || [])]
@@ -106,8 +111,11 @@ export async function GET(req: Request) {
   const gAny = globalThis as any;
   if (!gAny.__bkdCardCleanupAt || Date.now() - gAny.__bkdCardCleanupAt > 5 * 60 * 1000) {
     gAny.__bkdCardCleanupAt = Date.now();
-    // PayTR'ye sorarak: ödenmiş ama bildirimi gelmemiş kart siparişleri yakalanır, ödenmeyenler iptal edilir
-    reconcileCardOrders().catch(() => {});
+    // PayTR'ye sorarak: ödenmiş ama bildirimi gelmemiş kart siparişleri yakalanır, ödenmeyenler iptal edilir.
+    // Liste yanıtını bekletmesin diye birkaç saniye sonra arka planda çalışır.
+    setTimeout(() => {
+      reconcileCardOrders().catch(() => {});
+    }, 5000);
   }
 
   const { searchParams } = new URL(req.url);

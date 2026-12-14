@@ -416,9 +416,35 @@ export function writeDb(data: DatabaseData): void {
   try {
     const st = fs.statSync(file);
     cacheSet(v8 ? { mtimeMs: st.mtimeMs, size: st.size, buf: v8.serialize(data) } : null);
+    // Sipariş listesi için: yeni yazılan veri, dosyayı yeniden okumadan kullanılabilsin
+    g.__bkdOrderSlices = {
+      mtimeMs: st.mtimeMs,
+      size: st.size,
+      orders: data.orders || [],
+      order_items: data.order_items || [],
+      products: data.products || [],
+      product_variants: data.product_variants || [],
+    };
   } catch {
     cacheSet(null);
+    g.__bkdOrderSlices = null;
   }
+}
+
+/**
+ * SADECE OKUMA: son yazılan verideki siparişler / kalemler / ürünler (kopyalanmaz).
+ * Dosya o yazımdan sonra değişmediyse döner; değiştiyse (ör. dışarıdan bir betik yazdıysa) null döner.
+ */
+export function readOrderSlices(): { orders: any[]; order_items: any[]; products: any[]; product_variants: any[] } | null {
+  const sl = g.__bkdOrderSlices;
+  if (!sl) return null;
+  try {
+    const st = fs.statSync(DB_FILE);
+    if (st.mtimeMs === sl.mtimeMs && st.size === sl.size) return sl;
+  } catch {
+    // dosya yok
+  }
+  return null;
 }
 
 /**
@@ -461,6 +487,7 @@ export function transaction<T>(callback: (db: DatabaseData) => { data: DatabaseD
 export const dbRepo = {
   read: readDb,
   readCatalog,
+  readOrderSlices,
   write: writeDb,
   transaction,
 };
