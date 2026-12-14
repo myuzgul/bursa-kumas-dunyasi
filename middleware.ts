@@ -52,8 +52,7 @@ async function adminGate(req: NextRequest): Promise<NextResponse | null> {
 const PAGE_MAP: Record<string, string> = {
   '/shop': '/kategori/tum-kumaslar',
   '/magaza': '/kategori/tum-kumaslar',
-  '/cart': '/checkout',
-  '/sepet': '/checkout',
+  '/cart': '/sepet',
   '/odeme': '/checkout',
   '/my-account': '/hesabim',
   '/begendiklerim': '/hesabim/favoriler',

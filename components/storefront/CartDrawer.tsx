@@ -327,6 +327,14 @@ export const CartDrawer: React.FC = () => {
               {/* Action Buttons */}
               <div className="space-y-2 pt-1">
                 <Link
+                  href="/sepet"
+                  onClick={closeCart}
+                  className="w-full py-2.5 bg-white hover:bg-slate-100 text-blue-900 border border-blue-900 font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Sepete Git</span>
+                </Link>
+                <Link
                   href="/checkout"
                   onClick={closeCart}
                   className="w-full py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-900/10 transition"
