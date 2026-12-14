@@ -3,6 +3,9 @@ import { dbRepo } from '../db/repo';
 
 export interface DashboardStats {
   todaySales: number;
+  /** Bugünkü siparişlerden ödemesi alınmış olan kısım (kart + onaylı havale) */
+  todayPaidSales: number;
+  todayOrdersCount: number;
   yesterdaySales: number;
   thisWeekSales: number;
   thisMonthSales: number;
@@ -28,20 +31,40 @@ export interface FabricSalesReportItem {
   mainImage: string;
 }
 
+/** Türkiye saatine (UTC+3) göre gün / ay / yıl başlangıcı — sunucu saat dilimi ne olursa olsun */
+function trPeriodStarts(nowMs = Date.now()) {
+  const TR = 3 * 3600 * 1000;
+  const t = new Date(nowMs + TR); // UTC alanları Türkiye saatini gösterir
+  const y = t.getUTCFullYear();
+  const m = t.getUTCMonth();
+  const d = t.getUTCDate();
+  const todayStart = Date.UTC(y, m, d) - TR;
+  return {
+    todayStart,
+    monthStart: Date.UTC(y, m, 1) - TR,
+    yearStart: Date.UTC(y, 0, 1) - TR,
+  };
+}
+
+const isCancelled = (o: any) => {
+  const s = String(o.status || '');
+  return s.startsWith('Iptal') || s.startsWith('Iade');
+};
+
 export function getDashboardStats(): DashboardStats {
-  const db = dbRepo.read();
+  // Hızlı yol: veritabanını kopyalamadan son yazılan siparişler kullanılır
+  const db: any = dbRepo.readOrderSlices() || dbRepo.read();
   // Kartla ödemesi tamamlanmamış siparişler ciroya ve sayılara katılmaz
   const orders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o));
   const orderItems = db.order_items || [];
 
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const { todayStart, monthStart, yearStart } = trPeriodStarts();
   const yesterdayStart = todayStart - 24 * 3600 * 1000;
   const weekStart = todayStart - 7 * 24 * 3600 * 1000;
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
 
   let todaySales = 0;
+  let todayPaidSales = 0;
+  let todayOrdersCount = 0;
   let yesterdaySales = 0;
   let thisWeekSales = 0;
   let thisMonthSales = 0;
@@ -54,12 +77,18 @@ export function getDashboardStats(): DashboardStats {
   let completedCount = 0;
 
   for (const o of orders) {
-    if (o.payment_status === 'paid' || o.payment_status === 'success') {
+    // Ciro = verilen siparişlerin toplamı (kart, havale, kapıda ödeme). İptal / iade edilenler hariç.
+    if (!isCancelled(o)) {
       const oTime = new Date(o.created_at).getTime();
       const amount = Number(o.grand_total || 0);
+      const paid = o.payment_status === 'paid' || o.payment_status === 'success';
 
       totalRevenue += amount;
-      if (oTime >= todayStart) todaySales += amount;
+      if (oTime >= todayStart) {
+        todaySales += amount;
+        todayOrdersCount++;
+        if (paid) todayPaidSales += amount;
+      }
       if (oTime >= yesterdayStart && oTime < todayStart) yesterdaySales += amount;
       if (oTime >= weekStart) thisWeekSales += amount;
       if (oTime >= monthStart) thisMonthSales += amount;
@@ -81,6 +110,8 @@ export function getDashboardStats(): DashboardStats {
 
   return {
     todaySales: Number(todaySales.toFixed(2)),
+    todayPaidSales: Number(todayPaidSales.toFixed(2)),
+    todayOrdersCount,
     yesterdaySales: Number(yesterdaySales.toFixed(2)),
     thisWeekSales: Number(thisWeekSales.toFixed(2)),
     thisMonthSales: Number(thisMonthSales.toFixed(2)),

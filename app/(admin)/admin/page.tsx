@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default function AdminDashboardPage() {
   const stats = getDashboardStats();
-  const db = dbRepo.read();
+  const db: any = dbRepo.readOrderSlices() || dbRepo.read();
   const recentOrders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o)).slice(0, 5);
 
   return (
@@ -60,6 +60,9 @@ export default function AdminDashboardPage() {
           </div>
           <div className="text-2xl font-black text-slate-900">
             {formatCurrency(stats.todaySales)}
+          </div>
+          <div className="text-[11px] text-slate-400">
+            {stats.todayOrdersCount} sipariş · Ödemesi alınan: <strong>{formatCurrency(stats.todayPaidSales)}</strong>
           </div>
           <div className="text-[11px] text-slate-400">
             Dünkü Ciro: <strong>{formatCurrency(stats.yesterdaySales)}</strong>
