@@ -14,6 +14,22 @@ import { NavlungoShipmentPanel } from '@/components/admin/NavlungoShipmentPanel'
 import { OrderAddressEditor } from '@/components/admin/OrderAddressEditor';
 import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 
+/** Fiş görselleri küçük önizleme olarak (hızlı yüklenir); olmazsa asıl görsel, o da olmazsa gizlenir */
+const thumbSrc = (src: any) => {
+  const s = String(src || '');
+  if (!s || s.startsWith('data:') || s.includes('/_next/image')) return s;
+  return `/_next/image?url=${encodeURIComponent(s)}&w=128&q=70`;
+};
+const onThumbError = (e: React.SyntheticEvent<HTMLImageElement>, src: any) => {
+  const im = e.currentTarget;
+  if (!im.dataset.raw && src) {
+    im.dataset.raw = '1';
+    im.src = String(src);
+  } else {
+    im.style.visibility = 'hidden';
+  }
+};
+
 export default function AdminOrderDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -86,6 +102,16 @@ export default function AdminOrderDetailPage() {
       setOrder((prev: any) => ({ ...prev, print_status: 'Yazdırıldı' }));
     } catch (e) {}
 
+    // Ürün görselleri yüklenmeden yazdırılmasın (en fazla 10 sn beklenir)
+    const started = Date.now();
+    while (
+      Date.now() - started < 10000 &&
+      !Array.from(document.images).every(
+        (im) => im.style.visibility === 'hidden' || (im.complete && (im.naturalWidth > 0 || !!im.dataset.raw))
+      )
+    ) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
     window.print();
   };
 
@@ -526,8 +552,9 @@ export default function AdminOrderDetailPage() {
                 <tr key={item.id}>
                   <td className="p-2 text-center">
                     <img
-                      src={item.product_image}
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
+                      src={thumbSrc(item.product_image)}
+                      loading="eager"
+                      onError={(e) => onThumbError(e, item.product_image)}
                       alt={item.product_name}
                       className="w-12 h-12 object-cover rounded border border-slate-300 mx-auto"
                     />

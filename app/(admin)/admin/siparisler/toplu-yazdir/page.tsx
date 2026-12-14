@@ -77,12 +77,20 @@ function BulkPrintContent() {
       notify('bkd-print-done');
     };
     window.addEventListener('afterprint', finish);
-    // Ürün görsellerinin yüklenmesini bekle (en fazla 4 sn), sonra yazdır
-    const imgs = Array.from(document.images);
-    Promise.race([
-      Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })))),
-      new Promise((r) => setTimeout(r, 4000)),
-    ]).then(() => {
+    // Ürün görsellerinin hepsi yüklenene kadar bekle (en fazla 20 sn), sonra yazdır.
+    // Yüklenemeyen görsel önce asıl adresle denenir, o da olmazsa gizlenir; ikisi de "bitti" sayılır.
+    const allReady = () =>
+      Array.from(document.images).every(
+        (im) => im.style.visibility === 'hidden' || (im.complete && (im.naturalWidth > 0 || !!im.dataset.raw))
+      );
+    new Promise<void>((resolve) => {
+      const started = Date.now();
+      const tick = () => {
+        if (allReady() || Date.now() - started > 20000) resolve();
+        else setTimeout(tick, 200);
+      };
+      tick();
+    }).then(() => {
       notify('bkd-print-ready');
       window.print();
       setTimeout(finish, 1500);
@@ -256,8 +264,9 @@ function BulkPrintContent() {
                       <tr key={item.id}>
                         <td className="p-1.5 text-center">
                           <img
-                            src={item.product_image}
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
+                            src={thumbSrc(item.product_image)}
+                            loading="eager"
+                            onError={(e) => onThumbError(e, item.product_image)}
                             alt={item.product_name}
                             className="w-10 h-10 object-cover rounded border border-slate-300 mx-auto"
                           />
@@ -328,6 +337,22 @@ function BulkPrintContent() {
     </div>
   );
 }
+
+/** Fiş görselleri küçük önizleme olarak (hızlı yüklenir); olmazsa asıl görsel, o da olmazsa gizlenir */
+const thumbSrc = (src: any) => {
+  const s = String(src || '');
+  if (!s || s.startsWith('data:') || s.includes('/_next/image')) return s;
+  return `/_next/image?url=${encodeURIComponent(s)}&w=128&q=70`;
+};
+const onThumbError = (e: React.SyntheticEvent<HTMLImageElement>, src: any) => {
+  const im = e.currentTarget;
+  if (!im.dataset.raw && src) {
+    im.dataset.raw = '1';
+    im.src = String(src);
+  } else {
+    im.style.visibility = 'hidden';
+  }
+};
 
 export default function BulkPrintOrdersPage() {
   return (
