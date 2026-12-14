@@ -6,6 +6,7 @@ import { isCancelledOrderStatus } from '@/lib/services/orderWorkflow';
 import { releasePromotionUsage } from '@/lib/services/promotions';
 import { releaseOutletSale } from '@/lib/services/outlet';
 import { buildProductLookup, enrichOrderItem } from '@/lib/services/orderItemView';
+import { matchProvince } from '@/lib/utils/turkeyProvinces';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -84,6 +85,61 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         new_status: o.status,
         changed_by: o.payment_confirmed_by,
         notes: isTransfer ? 'Havale/EFT ödemesi onaylandı.' : 'Kapıda ödemeli sipariş onaylandı.',
+        created_at: new Date().toISOString(),
+      });
+    }
+
+    // Teslimat adresi düzeltme (sipariş detayındaki "Adresi Düzelt")
+    if (body.shipping_address && typeof body.shipping_address === 'object') {
+      const o = db.orders[orderIdx];
+      const parse = (v: any) => {
+        if (!v) return null;
+        if (typeof v === 'string') {
+          try {
+            return JSON.parse(v);
+          } catch {
+            return null;
+          }
+        }
+        return v;
+      };
+      const str = (v: any, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+      const a = body.shipping_address;
+      const oldShip = parse(o.shipping_address) || {};
+      const city = matchProvince(a.city) || str(a.city, 40);
+      const district = str(a.district, 60);
+      const addressLine = str(a.addressLine, 300);
+      if (!city || !district || !addressLine) throw new Error('İl, ilçe ve açık adres boş olamaz.');
+      const fields = {
+        fullName: str(a.fullName, 100) || oldShip.fullName || o.customer_name || '',
+        phone: str(a.phone, 25) || oldShip.phone || o.customer_phone || '',
+        city,
+        district,
+        addressLine,
+        postalCode: str(a.postalCode, 10),
+      };
+      const newShip = { ...oldShip, ...fields };
+      o.shipping_address = newShip;
+
+      const oldBill = parse(o.billing_address);
+      if (body.apply_to_billing) {
+        o.billing_address = oldBill
+          ? { ...oldBill, city, district, addressLine, postalCode: fields.postalCode, ...(oldBill.isCorporate || oldBill.companyName ? {} : { fullName: fields.fullName }) }
+          : { ...newShip };
+      }
+      // İş kağıdında görünen alıcı adı / telefonu eski teslimat bilgisiyle aynıysa onları da güncelle
+      if (!o.customer_name || o.customer_name === oldShip.fullName) o.customer_name = fields.fullName;
+      if (!o.customer_phone || o.customer_phone === oldShip.phone) o.customer_phone = fields.phone;
+
+      if (!db.order_status_history) db.order_status_history = [];
+      const fmt = (x: any) => [x.addressLine, `${x.district || ''} / ${x.city || ''}`, x.phone].filter(Boolean).join(' · ');
+      db.order_status_history.unshift({
+        id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        order_id: o.id,
+        old_status: o.status,
+        new_status: o.status,
+        changed_by: __adminGuard.admin?.full_name || __adminGuard.admin?.email || 'Yönetici',
+        notes: `Teslimat adresi düzeltildi. Eski: ${fmt(oldShip)} → Yeni: ${fmt(newShip)}`,
         created_at: new Date().toISOString(),
       });
     }

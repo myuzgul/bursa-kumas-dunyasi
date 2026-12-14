@@ -11,6 +11,7 @@ import {
 import { formatCurrency } from '@/lib/services/meterEngine';
 import { ShipmentInfoBox } from '@/components/admin/ShipmentInfoBox';
 import { NavlungoShipmentPanel } from '@/components/admin/NavlungoShipmentPanel';
+import { OrderAddressEditor } from '@/components/admin/OrderAddressEditor';
 import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 
 export default function AdminOrderDetailPage() {
@@ -220,6 +221,9 @@ export default function AdminOrderDetailPage() {
           </button>
         </div>
       </div>
+
+      {/* Müşterinin girdiği teslimat adresini düzeltme */}
+      <OrderAddressEditor order={order} onSaved={fetchOrder} />
 
       {/* KARGO: Navlungo gönderi oluşturma / etiket / takip */}
       <NavlungoShipmentPanel orderId={order.id} paymentMethod={order.payment_method} onChange={fetchOrder} />
