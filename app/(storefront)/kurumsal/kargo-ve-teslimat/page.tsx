@@ -35,7 +35,7 @@ export default function ShippingPolicyPage() {
 
         <H>2. Kargo Firmaları</H>
         <p>
-          Siparişleriniz <strong>MNG Kargo</strong> veya <strong>PTT Kargo</strong> ile gönderilir. Kargo firmasını ödeme sayfasında siz seçersiniz. Kapıda ödeme seçeneği, seçtiğiniz kargo firmasının sunduğu imkânlara göre ödeme sayfasında gösterilir.
+          Siparişleriniz <strong>Aras Kargo</strong> veya <strong>PTT Kargo</strong> ile gönderilir. Kargo firmasını ödeme sayfasında siz seçersiniz. Kapıda ödeme seçeneği, seçtiğiniz kargo firmasının sunduğu imkânlara göre ödeme sayfasında gösterilir.
         </p>
 
         <H>3. Hazırlık ve Teslimat Süresi</H>

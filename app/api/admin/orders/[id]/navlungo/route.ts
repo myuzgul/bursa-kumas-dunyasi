@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth/adminGuard';
 import { logAuditAction } from '@/lib/services/auditLogger';
 import { updateOrderStatus } from '@/lib/services/orderWorkflow';
 import {
-  cancelPost, checkPost, createPost, findCarrier, getBarcode, getNavlungoSettings, suggestDesi,
+  cancelPost, checkPost, createPost, findCarrier, getBarcode, getNavlungoSettings, normalizeCarrierKey, resolveCarrier, suggestDesi,
 } from '@/lib/services/navlungo';
 
 export const dynamic = 'force-dynamic';
@@ -28,8 +28,11 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     {
       configured: Boolean(s.is_active && s.username && s.sender_address_id),
       navlungo: order.navlungo || null,
-      carrier_key: order.shipping_carrier_key || s.default_carrier,
-      carriers: s.carriers.map((c) => ({ key: c.key, label: c.label, cod: c.cod, ready: c.carrier_id > 0 })),
+      carrier_key: s.carriers.some((c) => c.key === normalizeCarrierKey(order.shipping_carrier_key))
+        ? normalizeCarrierKey(order.shipping_carrier_key)
+        : s.default_carrier,
+      // Taşıyıcı numarası girilmemiş firmalar gönderi anında Navlungo'dan adla bulunur
+      carriers: s.carriers.filter((c) => c.is_active === 1).map((c) => ({ key: c.key, label: c.label, cod: c.cod, ready: true })),
       suggested_desi: suggestDesi(meters, s),
       total_meters: meters,
     },
@@ -58,8 +61,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       if (order.navlungo?.post_number && !order.navlungo?.cancelled_at) {
         throw new Error(`Bu sipariş için zaten gönderi var (${order.navlungo.post_number}). Yenisi için önce iptal edin.`);
       }
-      const carrier = findCarrier(body.carrier_key || order.shipping_carrier_key || s.default_carrier);
-      if (!carrier) throw new Error('Kargo firması seçilmedi.');
+      const picked = findCarrier(body.carrier_key || order.shipping_carrier_key || s.default_carrier) || findCarrier(s.default_carrier);
+      if (!picked) throw new Error('Kargo firması seçilmedi.');
+      const carrier = await resolveCarrier(picked, s);
 
       const attempt = Number(order.navlungo_attempt || 0);
       const result = await createPost({

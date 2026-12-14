@@ -2,7 +2,7 @@
  * Navlungo Domestic (yurt içi kargo) entegrasyonu – API v2.1
  * Doküman: https://domestic-docs.navlungo.com/
  *
- * - Müşteri ödeme sayfasında kargo firmasını seçer (ör. PTT Kargo / MNG Kargo).
+ * - Müşteri ödeme sayfasında kargo firmasını seçer (Aras Kargo / PTT Kargo).
  * - Yönetici sipariş detayında "Navlungo ile Kargo Oluştur" der; gönderi Navlungo'da açılır,
  *   barkod (etiket) PDF'i alınır, takip numarası siparişe yazılır.
  * - Ayarlar (API kullanıcısı, gönderici adres no, kargo firmaları) `navlungo_settings` içinde tutulur.
@@ -10,7 +10,7 @@
 import { dbRepo, type DatabaseData } from '../db/repo';
 
 export interface NavlungoCarrier {
-  key: string; // site içi anahtar (ptt, mng ...)
+  key: string; // site içi anahtar (aras, ptt ...)
   label: string; // müşteriye görünen ad
   carrier_id: number; // Navlungo taşıyıcı no
   is_active: number;
@@ -31,6 +31,8 @@ export interface NavlungoSettings {
   default_carrier: string;
   /** PTT Kargo kapıda ödeme düzeltmesi uygulandı mı (eski kayıtlar için) */
   ptt_cod_v2?: number;
+  /** MNG → Aras geçişi uygulandı mı (Navlungo'da MNG yok) */
+  carriers_v3?: number;
   updated_at?: string;
 }
 
@@ -45,10 +47,10 @@ export const DEFAULT_NAVLUNGO_SETTINGS: NavlungoSettings = {
   min_desi: 1,
   barcode_type: 'pdf',
   carriers: [
-    { key: 'mng', label: 'MNG Kargo', carrier_id: 0, is_active: 1, cod: 1 },
+    { key: 'aras', label: 'Aras Kargo', carrier_id: 0, is_active: 1, cod: 1 },
     { key: 'ptt', label: 'PTT Kargo', carrier_id: 14, is_active: 1, cod: 1 },
   ],
-  default_carrier: 'mng',
+  default_carrier: 'aras',
 };
 
 const API = {
@@ -61,7 +63,7 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
   const s = src.navlungo_settings || {};
   // Eski kayıtlarda PTT Kargo kapıda ödemesiz kaydedilmişti; PTT kapıda ödeme yapıyor
   const legacyPtt = !s.ptt_cod_v2;
-  const carriers: NavlungoCarrier[] = Array.isArray(s.carriers) && s.carriers.length
+  let carriers: NavlungoCarrier[] = Array.isArray(s.carriers) && s.carriers.length
     ? s.carriers.map((c: any) => ({
         key: String(c.key || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || `k${c.carrier_id}`,
         label: String(c.label || '').trim().slice(0, 60) || 'Kargo',
@@ -69,7 +71,18 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
         is_active: c.is_active === 0 || c.is_active === false ? 0 : 1,
         cod: c.cod ? 1 : legacyPtt && String(c.key) === 'ptt' ? 1 : 0,
       }))
-    : DEFAULT_NAVLUNGO_SETTINGS.carriers;
+    : DEFAULT_NAVLUNGO_SETTINGS.carriers.map((c) => ({ ...c }));
+  // Navlungo'da MNG Kargo yok: eski kayıtlardaki MNG yerine Aras Kargo, Aras + PTT her zaman aktif
+  if (!s.carriers_v3) {
+    carriers = carriers.filter((c) => c.key !== 'mng' && !/\bmng\b/i.test(c.label));
+    for (const d of DEFAULT_NAVLUNGO_SETTINGS.carriers) {
+      const ex = carriers.find((c) => c.key === d.key);
+      if (ex) ex.is_active = 1;
+      else carriers.unshift({ ...d });
+    }
+    carriers.sort((a, b) => (a.key === 'aras' ? -1 : b.key === 'aras' ? 1 : 0));
+  }
+  const defaultKey = s.carriers_v3 ? s.default_carrier : s.default_carrier === 'mng' || !s.default_carrier ? 'aras' : s.default_carrier;
   const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   return {
     is_active: s.is_active ? 1 : 0,
@@ -82,8 +95,9 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     min_desi: num(s.min_desi, DEFAULT_NAVLUNGO_SETTINGS.min_desi),
     barcode_type: ['pdf', 'zpl', 'zpl-10'].includes(s.barcode_type) ? s.barcode_type : 'pdf',
     carriers,
-    default_carrier: carriers.some((c) => c.key === s.default_carrier) ? s.default_carrier : carriers[0]?.key || '',
+    default_carrier: carriers.some((c) => c.key === defaultKey) ? defaultKey : carriers[0]?.key || '',
     ptt_cod_v2: 1,
+    carriers_v3: 1,
     updated_at: s.updated_at,
   };
 }
@@ -116,9 +130,16 @@ export function getPublicCarriers(db?: DatabaseData) {
   };
 }
 
+/** Eski siparişlerde müşterinin seçtiği "mng" artık Aras Kargo ile gönderilir */
+export function normalizeCarrierKey(key: any) {
+  const k = String(key || '').trim().toLowerCase();
+  return k === 'mng' ? 'aras' : k;
+}
+
 export function findCarrier(key: any, db?: DatabaseData) {
   const s = getNavlungoSettings(db);
-  return s.carriers.find((c) => c.key === String(key || '')) || null;
+  const k = normalizeCarrierKey(key);
+  return s.carriers.find((c) => c.key === k) || null;
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +297,73 @@ export function resolveCityDistrict(addr: any) {
   return { city: String(a.city || '').trim(), district: String(a.district || '').trim() || String(a.city || '').trim() };
 }
 
+// ---------------------------------------------------------------------------
+// Taşıyıcı numarası: ayarlarda girilmemişse (ör. Aras) Navlungo'nun taşıyıcı listesinden adla bulunur
+// ---------------------------------------------------------------------------
+
+let carrierListCache: { list: any[]; until: number; base: string } | null = null;
+
+const foldName = (v: any) =>
+  String(v || '')
+    .toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+
+const truthy = (v: any) => v === true || v === 1 || v === '1' || v === 'true';
+
+async function navlungoCarrierList(s: NavlungoSettings) {
+  const base = baseUrl(s);
+  if (carrierListCache && carrierListCache.base === base && carrierListCache.until > Date.now()) return carrierListCache.list;
+  const json = await call('GET', 'carrier/getAll?limit=100', undefined, s);
+  const list = Array.isArray(json?.data) ? json.data : [];
+  carrierListCache = { list, until: Date.now() + 6 * 3600 * 1000, base };
+  return list;
+}
+
+/** Gönderiden önce taşıyıcıyı Navlungo ile eşleştirir (numara + kapıda ödeme desteği). */
+export async function resolveCarrier(carrier: NavlungoCarrier, s: NavlungoSettings): Promise<NavlungoCarrier> {
+  let list: any[] = [];
+  try {
+    list = await navlungoCarrierList(s);
+  } catch (err: any) {
+    if (carrier.carrier_id) return carrier; // liste alınamadı ama numara biliniyor
+    throw new NavlungoError(`${carrier.label} için Navlungo taşıyıcı listesi alınamadı: ${err?.message || err}`);
+  }
+  if (!list.length) {
+    if (carrier.carrier_id) return carrier;
+    throw new NavlungoError(`Navlungo hesabınızda kullanılabilir kargo firması bulunamadı (${carrier.label}).`);
+  }
+  const byId = carrier.carrier_id ? list.find((x) => Number(x.id) === carrier.carrier_id) : null;
+  let match = byId;
+  if (!match) {
+    const words = [carrier.key, foldName(carrier.label).split(/\s+/)[0]].filter((w) => w && w.length >= 3 && w !== 'kargo');
+    const cands = list.filter((x) => {
+      const n = foldName(`${x.carrier_name || ''} ${x.short_name || ''}`);
+      return words.some((w) => n.includes(foldName(w)));
+    });
+    const postOk = (x: any) => {
+      const pt = x.post_type;
+      if (pt === undefined || pt === null || pt === '') return true;
+      const arr = Array.isArray(pt) ? pt : String(pt).split(/[^0-9]+/);
+      return arr.map(Number).includes(s.post_type);
+    };
+    cands.sort((a, b) => {
+      const pa = postOk(a) ? 0 : 1, pb = postOk(b) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return String(a.carrier_name || '').length - String(b.carrier_name || '').length;
+    });
+    match = cands[0];
+  }
+  if (!match) {
+    const names = list.map((x) => x.carrier_name).filter(Boolean).join(', ');
+    throw new NavlungoError(`${carrier.label} Navlungo hesabınızda açık değil. Hesaptaki firmalar: ${names || '-'}`);
+  }
+  return {
+    ...carrier,
+    carrier_id: Number(match.id) || carrier.carrier_id,
+    cod: match.cod === undefined || match.cod === null ? carrier.cod : truthy(match.cod) ? 1 : 0,
+  };
+}
+
 /** Tüm gönderiler sabit 1 desi olarak bildirilir */
 export const FIXED_DESI = 1;
 
@@ -302,7 +390,8 @@ export interface CreatePostInput {
 export async function createPost(input: CreatePostInput) {
   const s = getNavlungoSettings();
   if (!s.sender_address_id) throw new NavlungoError('Navlungo gönderici adres numarası girilmemiş (Navlungo ayarları).');
-  if (!input.carrier.carrier_id) throw new NavlungoError(`"${input.carrier.label}" için Navlungo taşıyıcı numarası girilmemiş (Navlungo ayarları).`);
+  input = { ...input, carrier: await resolveCarrier(input.carrier, s) };
+  if (!input.carrier.carrier_id) throw new NavlungoError(`"${input.carrier.label}" için Navlungo taşıyıcı numarası bulunamadı.`);
 
   const o = input.order;
   const addr = o.shipping_address || {};

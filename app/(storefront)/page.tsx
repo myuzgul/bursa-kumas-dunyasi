@@ -156,7 +156,7 @@ export default function HomePage() {
                 <Truck className="w-6 h-6" />
               </div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Hızlı Kargo (MNG / PTT)
+                Hızlı Kargo (Aras / PTT)
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
                 Siparişleriniz özenle kesilip paketlenerek en kısa sürede kargoya verilir. Kargonuzu Sipariş Takip sayfasından sipariş numaranızla izleyebilirsiniz.

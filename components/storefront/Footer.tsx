@@ -63,7 +63,7 @@ export const Footer: React.FC = () => {
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <div className="font-bold text-white text-sm leading-snug">Hızlı Kargo (MNG / PTT)</div>
+              <div className="font-bold text-white text-sm leading-snug">Hızlı Kargo (Aras / PTT)</div>
               <div className="text-xs text-slate-400">Tüm Türkiye&apos;ye kargo imkanı</div>
             </div>
           </div>
@@ -216,7 +216,7 @@ export const Footer: React.FC = () => {
             PayTR Altyapısı
           </span>
           <span className="bg-slate-900 px-2.5 py-1 rounded border border-slate-800 font-medium">
-            MNG / PTT Kargo
+            Aras / PTT Kargo
           </span>
           <span className="bg-slate-900 px-2.5 py-1 rounded border border-slate-800 font-medium">
             Park Bulut E-Fatura

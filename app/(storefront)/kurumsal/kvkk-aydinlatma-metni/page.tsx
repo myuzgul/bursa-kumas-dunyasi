@@ -27,7 +27,7 @@ export default function KvkkPage() {
           2. Kişisel Verilerin İşlenme Amaçları
         </h2>
         <p>
-          Kumaş siparişlerinizin alınması, metre kesim işlemlerinin gerçekleştirilmesi, anlaşmalı kargo firmalarımız (MNG Kargo / PTT Kargo) ile adrese teslimatın sağlanması, Park Bulut sistemi üzerinden e-arşiv ve e-fatura düzenlenmesi, PayTR aracılığıyla tahsilat yapılması ve yasal yükümlülüklerin yerine getirilmesi amacıyla işlenmektedir.
+          Kumaş siparişlerinizin alınması, metre kesim işlemlerinin gerçekleştirilmesi, anlaşmalı kargo firmalarımız (Aras Kargo / PTT Kargo) ile adrese teslimatın sağlanması, Park Bulut sistemi üzerinden e-arşiv ve e-fatura düzenlenmesi, PayTR aracılığıyla tahsilat yapılması ve yasal yükümlülüklerin yerine getirilmesi amacıyla işlenmektedir.
         </p>
 
         <h2 className="text-sm font-bold text-slate-900 pt-2 border-b pb-1">
