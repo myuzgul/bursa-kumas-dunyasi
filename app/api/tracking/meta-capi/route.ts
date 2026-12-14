@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { readDb } from '@/lib/db/repo';
+import { readCatalog } from '@/lib/db/repo';
 
 function hashSha256(value?: string): string | undefined {
   if (!value || typeof value !== 'string') return undefined;
@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing event_name or event_id' }, { status: 400 });
     }
 
-    const db = readDb();
+    // Her olayda tüm veritabanını kopyalamamak için hafif katalogdan (ayarlar dahil) okunur
+    const db = readCatalog();
     const settings = db.tracking_settings || {};
 
     const pixelId = settings.meta_pixel_id;

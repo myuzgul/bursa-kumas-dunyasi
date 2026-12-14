@@ -4,7 +4,8 @@ import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
 
 export async function GET() {
-  const db = dbRepo.read();
+  // Herkese açık menü isteği: tüm veritabanını kopyalamadan, paylaşılan hafif katalogdan okunur
+  const db = dbRepo.readCatalog();
   return NextResponse.json(
     { categories: db.categories || [] },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
