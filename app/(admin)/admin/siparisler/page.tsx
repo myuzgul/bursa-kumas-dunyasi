@@ -88,7 +88,7 @@ export default function AdminOrdersManagementPage() {
     fetchOrders();
   };
 
-  // Havale / kapıda ödeme "Onayla" düğmesi
+  // Havale "Onayla" düğmesi (kapıda ödemede yok)
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const handleConfirmPayment = async (order: any) => {
     setConfirmingId(order.id);
@@ -687,7 +687,11 @@ export default function AdminOrdersManagementPage() {
                       <td className="p-3.5">
                         {(() => {
                           const label = getPaymentMethodLabel(order.payment_method);
-                          const needsConfirm = /havale|eft|kap[ıi]da/i.test(label);
+                          // Kapıda ödemede onay düğmesi yok: tahsilat teslimatta
+                          if (/kap[ıi]da/i.test(label) && !/havale|eft/i.test(label)) {
+                            return <div className="text-[11px] font-black text-slate-900 uppercase tracking-wide">{label}</div>;
+                          }
+                          const needsConfirm = /havale|eft/i.test(label);
                           if (!needsConfirm) return null;
                           const confirmed = order.payment_confirmed === 1 || isPaid;
                           return (

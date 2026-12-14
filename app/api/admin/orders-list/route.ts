@@ -1,3 +1,4 @@
+import { getPaymentMethodLabel } from '@/lib/utils/paymentMethod';
 import { reconcileCardOrders } from '@/lib/services/orderWorkflow';
 import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
 import { NextResponse } from 'next/server';
@@ -36,7 +37,9 @@ function isToPrint(o: any): boolean {
   if (o.print_status === 'Yazdırıldı') return false;
   if (CLOSED_STATUSES.has(o.status)) return false;
   if (orderTime(o) < PRINT_QUEUE_FROM) return false;
-  return o.payment_status === 'paid' || Number(o.payment_confirmed) === 1;
+  if (o.payment_status === 'paid' || Number(o.payment_confirmed) === 1) return true;
+  // Kapıda ödemeli siparişler onay beklemeden çıktı sırasına düşer (tahsilat teslimatta)
+  return /kap[ıi]da/i.test(getPaymentMethodLabel(o.payment_method));
 }
 
 type Index = { mtime: number; size: number; orders: any[]; itemsByOrder: Map<string, any[]> };
