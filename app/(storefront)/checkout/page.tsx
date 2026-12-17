@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { trackStorefrontEvent } from '@/lib/analytics/dataTier';
 import { metaItemId } from '@/lib/analytics/metaIds';
+import { cleanPhoneInput, PHONE_PATTERN, PHONE_TITLE } from '@/lib/utils/phoneInput';
 import { useCartQuote, fetchCartQuote } from '@/components/storefront/useCartQuote';
 import { OutletOfferCard, resetOutletSession, type OutletSelection } from '@/components/storefront/OutletOfferCard';
 import { liveTrack, getVisitorId } from '@/lib/analytics/liveClient';
@@ -607,6 +608,8 @@ export default function CheckoutPage() {
                 <input
                   type="text"
                   required
+                  name="name"
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
@@ -620,8 +623,15 @@ export default function CheckoutPage() {
                 <input
                   type="tel"
                   required
+                  name="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  maxLength={11}
+                  pattern={PHONE_PATTERN}
+                  title={PHONE_TITLE}
+                  placeholder="05XXXXXXXXX"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(cleanPhoneInput(e.target.value))}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
                 />
               </div>
@@ -633,6 +643,8 @@ export default function CheckoutPage() {
                 <input
                   type="email"
                   required
+                  name="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
@@ -673,6 +685,8 @@ export default function CheckoutPage() {
                 <input
                   type="text"
                   required
+                  name="address-level2"
+                  autoComplete="address-level2"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
@@ -686,6 +700,8 @@ export default function CheckoutPage() {
                 <textarea
                   rows={2}
                   required
+                  name="street-address"
+                  autoComplete="street-address"
                   value={addressLine}
                   onChange={(e) => setAddressLine(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"

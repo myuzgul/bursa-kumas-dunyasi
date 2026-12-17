@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ProvinceSelect } from '@/components/storefront/ProvinceSelect';
+import { cleanPhoneInput, PHONE_PATTERN, PHONE_TITLE } from '@/lib/utils/phoneInput';
 import { 
   MapPin, 
   Plus, 
@@ -102,7 +103,7 @@ export default function CustomerAddressesPage() {
       title: addr.title,
       first_name: addr.first_name,
       last_name: addr.last_name,
-      phone: addr.phone,
+      phone: cleanPhoneInput(addr.phone),
       city: addr.city,
       district: addr.district,
       neighborhood: addr.neighborhood || '',
@@ -380,9 +381,15 @@ export default function CustomerAddressesPage() {
                 <input
                   type="tel"
                   required
+                  name="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  maxLength={11}
+                  pattern={PHONE_PATTERN}
+                  title={PHONE_TITLE}
                   placeholder="05XXXXXXXXX"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, phone: cleanPhoneInput(e.target.value) })}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
               </div>
