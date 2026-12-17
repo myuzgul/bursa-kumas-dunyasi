@@ -393,7 +393,32 @@ function escapeHtml(s: any) {
 // Geçmişi kısalt: tool_use / tool_result çiftleri bölünmesin
 // ---------------------------------------------------------------------------
 
-function trimHistory(h: any[]): any[] {
+const isPlainUserMsg = (m: any) =>
+  m &&
+  m.role === 'user' &&
+  (typeof m.content === 'string' || (Array.isArray(m.content) && !m.content.some((c: any) => c.type === 'tool_result')));
+
+/**
+ * Modelin "düşünme" (thinking) blokları yalnızca o anki tur içinde geri gönderilebilir;
+ * önceki turlardakiler (geçmiş kısaltıldığında imzaları geçersiz kalır) çıkarılır.
+ */
+function stripOldThinking(h: any[]): any[] {
+  let lastUser = -1;
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (isPlainUserMsg(h[i])) {
+      lastUser = i;
+      break;
+    }
+  }
+  return h.map((m, i) => {
+    if (i >= lastUser || m.role !== 'assistant' || !Array.isArray(m.content)) return m;
+    const content = m.content.filter((c: any) => c.type !== 'thinking' && c.type !== 'redacted_thinking');
+    return { ...m, content: content.length ? content : [{ type: 'text', text: '…' }] };
+  });
+}
+
+/** Geçmişin modele gönderilecek başlangıç noktası (bir tur boyunca sabit tutulur) */
+function trimStart(h: any[]): number {
   let start = Math.max(0, h.length - HISTORY_KEEP);
   // Başlangıç, düz metinli bir kullanıcı mesajı olmalı (tool_result değil)
   while (start < h.length) {
@@ -404,7 +429,7 @@ function trimHistory(h: any[]): any[] {
     if (isPlainUser) break;
     start++;
   }
-  return h.slice(start);
+  return start;
 }
 
 // ---------------------------------------------------------------------------
@@ -463,6 +488,8 @@ export async function runAssistant(conv: Conversation, userText: string, pageCon
   const tools = TOOLS.map((t, i) => (i === TOOLS.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t));
 
   let finalText = '';
+  // Tur boyunca aynı başlangıç: düşünme bloklarının imzası önceki içeriğe bağlıdır
+  const base = trimStart(conv.api_history);
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const resp = await callClaude({
@@ -470,7 +497,7 @@ export async function runAssistant(conv: Conversation, userText: string, pageCon
         max_tokens: 1024,
         system,
         tools,
-        messages: trimHistory(conv.api_history),
+        messages: stripOldThinking(conv.api_history.slice(base)),
       });
       const u = resp?.usage || {};
       conv.usage.input += Number(u.input_tokens) || 0;
@@ -502,6 +529,15 @@ export async function runAssistant(conv: Conversation, userText: string, pageCon
     if (last && last.role === 'user' && Array.isArray(last.content) && last.content.some((c: any) => c.type === 'tool_result')) {
       conv.api_history.push({ role: 'assistant', content: [{ type: 'text', text: finalText || 'Devam edelim.' }] });
     }
+    // Tur bitti: kayıtlı geçmişte düşünme bloklarına gerek yok
+    conv.api_history = conv.api_history.map((m: any) =>
+      m.role === 'assistant' && Array.isArray(m.content)
+        ? (() => {
+            const content = m.content.filter((c: any) => c.type !== 'thinking' && c.type !== 'redacted_thinking');
+            return { ...m, content: content.length ? content : [{ type: 'text', text: '…' }] };
+          })()
+        : m
+    );
     if (!finalText.trim()) finalText = blocks.length ? 'Buyurun.' : 'Size nasıl yardımcı olabilirim?';
     return { reply: finalText.trim(), blocks };
   } catch (e: any) {
