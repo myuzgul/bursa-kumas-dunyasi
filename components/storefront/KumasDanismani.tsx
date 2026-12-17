@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { MessageCircle, X, Send, ArrowRight, CheckCircle2, Copy, Headphones, Scissors } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { MessageCircle, X, Send, ArrowRight, CheckCircle2, Copy, Headphones, Scissors, Minus, Plus } from 'lucide-react';
 import { useCart } from './CartContext';
 
 /**
@@ -112,6 +112,7 @@ function Img({ src, alt, className }: { src?: string; alt: string; className?: s
 
 export function KumasDanismani() {
   const pathname = usePathname() || '/';
+  const router = useRouter();
   const { addItem, closeCart } = useCart();
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -122,6 +123,7 @@ export function KumasDanismani() {
   const [busy, setBusy] = useState(false);
   const [unread, setUnread] = useState(false);
   const [added, setAdded] = useState<Record<string, boolean>>({});
+  const [qty, setQty] = useState<Record<string, number>>({});
   const [orderState, setOrderState] = useState<Record<string, { busy?: boolean; error?: string; result?: any }>>({});
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -172,6 +174,15 @@ export function KumasDanismani() {
     },
     [convId, secret]
   );
+
+  // Site içi sayfaya git (telefonda sohbet penceresi kapanır ki sayfa görünsün)
+  const go = (e: React.MouseEvent | null, url: string, eventType?: string) => {
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return; // yeni sekme isteği: tarayıcıya bırak
+    e?.preventDefault();
+    if (eventType) track(eventType);
+    if (typeof window !== 'undefined' && window.innerWidth < 640) setOpen(false);
+    router.push(url);
+  };
 
   const addCardToCart = useCallback(
     (p: any, meters?: number, silent?: boolean) => {
@@ -281,20 +292,35 @@ export function KumasDanismani() {
   // Bloklar
   // ---------------------------------------------------------------------------
 
-  const ProductCards = ({ b }: { b: Block }) => (
-    <div className="flex gap-2.5 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory" style={{ scrollbarWidth: 'thin' }}>
+  const clampQty = (p: any, v: number) => {
+    const step = Number(p.meter_step) || 0.5;
+    const min = Number(p.min_meter) || 1;
+    let m = Math.max(min, Math.round(v / step) * step);
+    if (p.stock_meter !== null && p.stock_meter !== undefined && Number(p.stock_meter) > 0) m = Math.min(m, Number(p.stock_meter));
+    return Math.round(m * 100) / 100;
+  };
+
+  const renderProducts = (b: Block) => (
+    <div key={b.id} className="flex gap-2.5 overflow-x-auto pb-2 -mx-1 px-1" style={{ scrollbarWidth: 'thin' }}>
       {(b.products || []).map((p: any) => {
         const key = `${b.id}:${p.product_id}:${p.variant_id || ''}`;
         const low = p.stock_meter !== null && p.stock_meter !== undefined && p.stock_meter > 0 && p.stock_meter < 10;
+        const canAdd = p.in_stock && (p.variant_count === 0 || p.variant_id);
+        const m = qty[key] ?? clampQty(p, Number(p.meters) || Number(p.min_meter) || 1);
+        const step = Number(p.meter_step) || 0.5;
         return (
-          <div key={key} className="snap-start flex-shrink-0 w-40 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col">
-            <Link href={p.url} onClick={() => track('product_click')} className="block aspect-square bg-slate-100">
+          <div key={key} className="flex-shrink-0 w-44 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col">
+            <a href={p.url} onClick={(e) => go(e, p.url, 'product_click')} className="block aspect-square bg-slate-100 cursor-pointer">
               <Img src={p.image} alt={p.name} className="w-full h-full object-cover" />
-            </Link>
+            </a>
             <div className="p-2 flex-1 flex flex-col">
-              <Link href={p.url} onClick={() => track('product_click')} className="text-[12px] font-bold text-slate-900 leading-tight line-clamp-2 hover:underline">
+              <a
+                href={p.url}
+                onClick={(e) => go(e, p.url, 'product_click')}
+                className="text-[12px] font-bold text-slate-900 leading-tight line-clamp-2 hover:underline cursor-pointer"
+              >
                 {p.name}
-              </Link>
+              </a>
               {p.variant_title && <div className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{p.variant_title}</div>}
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="text-[13px] font-extrabold" style={{ color: BRAND }}>
@@ -307,32 +333,60 @@ export function KumasDanismani() {
                 {!p.in_stock ? 'Tükendi' : low ? `Son ${p.stock_meter} m` : 'Stokta'}
               </div>
               <div className="mt-auto pt-2 flex flex-col gap-1">
-                {p.in_stock && (p.variant_count === 0 || p.variant_id) ? (
+                {canAdd ? (
                   added[key] ? (
-                    <Link href="/sepet" className="text-center text-[11px] font-bold py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Eklendi ✓ · Sepete Git
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addCardToCart(p);
-                        setAdded((s) => ({ ...s, [key]: true }));
-                      }}
-                      className="text-[11px] font-bold py-1.5 rounded-lg text-white"
-                      style={{ background: BRAND }}
+                    <a
+                      href="/sepet"
+                      onClick={(e) => go(e, '/sepet')}
+                      className="text-center text-[11px] font-bold py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
                     >
-                      Sepete Ekle ({p.min_meter} m)
-                    </button>
+                      {m} m eklendi ✓ · Sepete Git
+                    </a>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between border border-slate-200 rounded-lg bg-slate-50">
+                        <button
+                          type="button"
+                          aria-label="Azalt"
+                          onClick={() => setQty((q) => ({ ...q, [key]: clampQty(p, m - step) }))}
+                          className="p-1.5 text-slate-600 disabled:opacity-30"
+                          disabled={m <= (Number(p.min_meter) || 1)}
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-[12px] font-bold text-slate-900">{m} m</span>
+                        <button
+                          type="button"
+                          aria-label="Artır"
+                          onClick={() => setQty((q) => ({ ...q, [key]: clampQty(p, m + step) }))}
+                          className="p-1.5 text-slate-600 disabled:opacity-30"
+                          disabled={p.stock_meter !== null && p.stock_meter !== undefined && Number(p.stock_meter) > 0 && m >= Number(p.stock_meter)}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="text-[10px] text-slate-500 text-center">Toplam: {tl(m * (Number(p.price_per_meter) || 0))}</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addCardToCart(p, m);
+                          setAdded((s) => ({ ...s, [key]: true }));
+                        }}
+                        className="text-[11px] font-bold py-1.5 rounded-lg text-white"
+                        style={{ background: BRAND }}
+                      >
+                        Sepete Ekle ({m} m)
+                      </button>
+                    </>
                   )
                 ) : null}
-                <Link
+                <a
                   href={p.url}
-                  onClick={() => track('product_click')}
-                  className="text-center text-[11px] font-bold py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+                  onClick={(e) => go(e, p.url, 'product_click')}
+                  className="text-center text-[11px] font-bold py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   {p.in_stock && p.variant_count > 0 && !p.variant_id ? 'Renk Seç' : 'Ürüne Git'}
-                </Link>
+                </a>
               </div>
             </div>
           </div>
@@ -341,8 +395,8 @@ export function KumasDanismani() {
     </div>
   );
 
-  const CartBlock = ({ b }: { b: Block }) => (
-    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[12px]">
+  const renderCart = (b: Block) => (
+    <div key={b.id} className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[12px]">
       <div className="font-bold text-emerald-800 flex items-center gap-1.5 mb-1.5">
         <CheckCircle2 className="w-4 h-4" /> Sepetinize eklendi
       </div>
@@ -355,22 +409,26 @@ export function KumasDanismani() {
         ))}
       </ul>
       <div className="flex gap-2">
-        <Link href="/sepet" className="flex-1 text-center py-1.5 rounded-lg border border-emerald-300 bg-white font-bold text-emerald-800">
+        <a
+          href="/sepet"
+          onClick={(e) => go(e, '/sepet')}
+          className="flex-1 text-center py-1.5 rounded-lg border border-emerald-300 bg-white font-bold text-emerald-800 cursor-pointer"
+        >
           Sepete Git
-        </Link>
-        <Link
+        </a>
+        <a
           href="/checkout"
-          onClick={() => track('checkout_click')}
-          className="flex-1 text-center py-1.5 rounded-lg font-bold text-white flex items-center justify-center gap-1"
+          onClick={(e) => go(e, '/checkout', 'checkout_click')}
+          className="flex-1 text-center py-1.5 rounded-lg font-bold text-white flex items-center justify-center gap-1 cursor-pointer"
           style={{ background: BRAND }}
         >
           Güvenli Ödeme <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        </a>
       </div>
     </div>
   );
 
-  const BankInfo = ({ accounts, orderNo, total }: { accounts: any[]; orderNo: string; total: number }) => (
+  const renderBankInfo = (accounts: any[], orderNo: string, total: number) => (
     <div className="mt-2 space-y-2">
       <div className="text-[12px] text-slate-700">
         <b>{tl(total)}</b> tutarındaki ödemenizi aşağıdaki hesaba gönderiniz. Açıklama kısmına <b>{orderNo}</b> yazmayı unutmayın.
@@ -395,12 +453,12 @@ export function KumasDanismani() {
     </div>
   );
 
-  const OrderSummary = ({ b }: { b: Block }) => {
+  const renderOrderSummary = (b: Block) => {
     const s = b.summary || {};
     const st = orderState[b.draft_id] || {};
     const done = st.result || b.confirmed;
     return (
-      <div className="bg-white border-2 rounded-xl p-3 text-[12px]" style={{ borderColor: done ? '#10b981' : BRAND }}>
+      <div key={b.id} className="bg-white border-2 rounded-xl p-3 text-[12px]" style={{ borderColor: done ? '#10b981' : BRAND }}>
         <div className="font-extrabold text-slate-900 mb-2">{done ? 'Sipariş Oluşturuldu' : 'Sipariş Özeti'}</div>
         <div className="space-y-1.5">
           {(s.lines || []).map((l: any, i: number) => (
@@ -466,7 +524,7 @@ export function KumasDanismani() {
             </div>
             <div className="text-[11px] mt-0.5">Siparişiniz alındı. Kargoya verildiğinde bilgilendirileceksiniz.</div>
             {done.payment_method === 'bank_transfer' && (
-              <BankInfo accounts={done.bank_accounts || []} orderNo={done.order_number} total={done.grand_total} />
+              renderBankInfo(done.bank_accounts || [], done.order_number, done.grand_total)
             )}
           </div>
         ) : (
@@ -493,11 +551,11 @@ export function KumasDanismani() {
   const renderBlock = (b: Block) => {
     switch (b?.type) {
       case 'products':
-        return <ProductCards key={b.id} b={b} />;
+        return renderProducts(b);
       case 'cart':
-        return <CartBlock key={b.id} b={b} />;
+        return renderCart(b);
       case 'order_summary':
-        return <OrderSummary key={b.id} b={b} />;
+        return renderOrderSummary(b);
       case 'handoff':
         return (
           <div key={b.id} className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">

@@ -185,7 +185,7 @@ export function getProductDetails(idOrSlug: any) {
 }
 
 /** Arayüzde gösterilecek kartlar (ürün id'si, isteğe bağlı varyant id'si ile) */
-export function cardsFor(items: Array<{ product_id: string; variant_id?: string | null }>) {
+export function cardsFor(items: Array<{ product_id: string; variant_id?: string | null; meters?: number }>) {
   const db = catalog();
   const out: any[] = [];
   for (const it of (items || []).slice(0, 10)) {
@@ -193,7 +193,15 @@ export function cardsFor(items: Array<{ product_id: string; variant_id?: string 
     if (!p) continue;
     const vars = activeVariants(db, p.id);
     const vid = it.variant_id && vars.some((v: any) => v.id === it.variant_id) ? it.variant_id : null;
-    out.push(productCard(db, p, vid));
+    const card: any = productCard(db, p, vid);
+    // Müşterinin istediği metre (kartta "Sepete Ekle" bu metreyle gelir)
+    const want = Number(it.meters);
+    if (Number.isFinite(want) && want > 0) {
+      let m = Math.max(card.min_meter, Math.round(want / card.meter_step) * card.meter_step);
+      if (card.stock_meter !== null && card.stock_meter > 0) m = Math.min(m, card.stock_meter);
+      card.meters = round2(m);
+    }
+    out.push(card);
   }
   return out;
 }

@@ -95,6 +95,7 @@ DOĞRULUK (çok önemli)
 - Müşteri bir şey aradığında search_products ile ara ve uygun olanları MUTLAKA show_products ile kart olarak göster (en fazla 6–8 ürün). Kartlarda resim, fiyat ve "Sepete Ekle" butonu çıkar; metinde fiyatları tek tek tekrar etme, kısa bir yorum yeter.
 - Fiyatlar metre fiyatıdır (TL/m). Metre hesabı yaparken: toplam = metre × metre fiyatı.
 - Müşteri ne için kullanacağını, rengi ve metreyi belirtmediyse kısa sorularla netleştir.
+- Müşteri metre belirttiyse (ör. "5 metre lazım") show_products'ta her ürüne meters alanını MUTLAKA o metreyle gönder; kartlardaki "Sepete Ekle" butonu bu metreyi ekler. Müşteri kartta metreyi kendisi de değiştirebilir.
 
 SİPARİŞ
 - Online kredi kartı: Kart bilgisi ASLA isteme ve alma. Müşteri kartla (online) ödemek isterse add_to_cart ile ürünleri sepetine ekle ve "Güvenli Ödemeye Geç" butonuyla ödemeyi sitede tamamlayabileceğini söyle.
@@ -159,6 +160,7 @@ const TOOLS: any[] = [
             properties: {
               product_id: { type: 'string' },
               variant_id: { type: 'string', description: 'İsteğe bağlı: belirli bir renk/varyant' },
+              meters: { type: 'number', description: 'Müşteri metre belirttiyse o metre; karttaki "Sepete Ekle" bu metreyle ekler' },
             },
             required: ['product_id'],
           },
