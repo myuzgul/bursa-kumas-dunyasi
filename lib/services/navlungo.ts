@@ -35,6 +35,8 @@ export interface NavlungoSettings {
   carriers_v3?: number;
   /** Aras kaldırıldı (yalnız PTT) */
   carriers_v4?: number;
+  /** Aras geri geldi (Aras + PTT) */
+  carriers_v5?: number;
   updated_at?: string;
 }
 
@@ -49,9 +51,10 @@ export const DEFAULT_NAVLUNGO_SETTINGS: NavlungoSettings = {
   min_desi: 1,
   barcode_type: 'pdf',
   carriers: [
+    { key: 'aras', label: 'Aras Kargo', carrier_id: 0, is_active: 1, cod: 1 },
     { key: 'ptt', label: 'PTT Kargo', carrier_id: 14, is_active: 1, cod: 1 },
   ],
-  default_carrier: 'ptt',
+  default_carrier: 'aras',
 };
 
 const API = {
@@ -90,8 +93,17 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     if (ptt) ptt.is_active = 1;
     else carriers.unshift({ ...DEFAULT_NAVLUNGO_SETTINGS.carriers[0] });
   }
+  // Aras Kargo geri geldi: Aras + PTT aktif, varsayılan Aras
+  if (!s.carriers_v5) {
+    for (const d of DEFAULT_NAVLUNGO_SETTINGS.carriers) {
+      const ex = carriers.find((c) => c.key === d.key);
+      if (ex) ex.is_active = 1;
+      else carriers.push({ ...d });
+    }
+    carriers.sort((a, b) => (a.key === 'aras' ? -1 : b.key === 'aras' ? 1 : 0));
+  }
   const oldDefault = String(s.default_carrier || '');
-  const defaultKey = !oldDefault || (!s.carriers_v4 && (oldDefault === 'aras' || oldDefault === 'mng')) ? 'ptt' : oldDefault;
+  const defaultKey = !s.carriers_v5 || !oldDefault ? 'aras' : oldDefault;
   const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   return {
     is_active: s.is_active ? 1 : 0,
@@ -108,6 +120,7 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     ptt_cod_v2: 1,
     carriers_v3: 1,
     carriers_v4: 1,
+    carriers_v5: 1,
     updated_at: s.updated_at,
   };
 }
@@ -132,25 +145,39 @@ export function saveNavlungoSettings(input: any): NavlungoSettings {
 /** Ödeme sayfası için: müşteriye gösterilecek kargo firmaları (gizli bilgi içermez). */
 /**
  * Entegrasyonu olmayan, gönderisi kargo şubesi tarafından elle kesilen firmalar.
- * DHL eCommerce (MNG) web servisi bağlanana kadar bu şekilde çalışır.
+ * active: 0 olanlar ödeme sayfasında ve admin panelinde görünmez (kayıt olarak saklanır).
+ *
+ * DHL eCommerce (MNG) — ŞU AN KAPALI (vazgeçildi, bilgiler saklanıyor):
+ *  - Müşteri no: sunucuda .env.local → MNG_USERNAME / MNG_PASSWORD
+ *  - Web servis: https://service.mngkargo.com.tr/musterikargosiparis/musterikargosiparis.asmx (SOAP, IP izni gerekir)
+ *  - Sunucu IP: 92.112.181.21
+ *  - Gönderi: SiparisGirisiDetayliV3 (pGonderiHizmetSekli=NORMAL, pTeslimSekli=1, pLuOdemeSekli=P,
+ *    pKargoParcaList="1:1:1:KUMAS:1:;", kapıda ödeme pFlKapidaOdeme=1 + pMalBedeliOdemeSekli=NAKIT|KREDI_KARTI)
+ *  - Barkod: MNGGonderiBarkod · Takip: KargoTakipByReferans / KargoBilgileriByReferans · İptal: MusteriSiparisIptal
+ * Tekrar açmak için active: 1 yapmak yeterli (şube elle keser modu).
  */
-export const MANUAL_CARRIERS: Array<{ key: string; label: string; cod: number }> = [
-  { key: 'dhl', label: 'DHL (MNG) Kargo', cod: 1 },
+export const MANUAL_CARRIERS: Array<{ key: string; label: string; cod: number; active: number }> = [
+  { key: 'dhl', label: 'DHL (MNG) Kargo', cod: 1, active: 0 },
 ];
+
+const ACTIVE_MANUAL = () => MANUAL_CARRIERS.filter((c) => c.active === 1);
 
 export function manualCarrier(key: any) {
   const k = normalizeCarrierKey(key);
-  return MANUAL_CARRIERS.find((c) => c.key === k) || null;
+  return ACTIVE_MANUAL().find((c) => c.key === k) || null;
 }
 
 export function getPublicCarriers(db?: DatabaseData) {
   const s = getNavlungoSettings(db);
-  const list = s.carriers.filter((c) => c.is_active === 1 && !MANUAL_CARRIERS.some((m) => m.key === c.key));
-  const all = [...MANUAL_CARRIERS.map((c) => ({ ...c })), ...list.map((c) => ({ key: c.key, label: c.label, cod: c.cod }))];
+  const manual = ACTIVE_MANUAL();
+  const list = s.carriers.filter((c) => c.is_active === 1 && !manual.some((m) => m.key === c.key));
+  const all = [
+    ...manual.map((c) => ({ key: c.key, label: c.label, cod: c.cod })),
+    ...list.map((c) => ({ key: c.key, label: c.label, cod: c.cod })),
+  ];
   return {
     enabled: all.length > 0,
-    // Ödeme sayfasında DHL (MNG) önceden seçili gelir
-    default_carrier: MANUAL_CARRIERS[0]?.key || (list.some((c) => c.key === s.default_carrier) ? s.default_carrier : list[0]?.key || ''),
+    default_carrier: manual[0]?.key || (list.some((c) => c.key === s.default_carrier) ? s.default_carrier : list[0]?.key || ''),
     carriers: all,
   };
 }
