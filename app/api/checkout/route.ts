@@ -9,6 +9,7 @@ export async function POST(req: Request) {
 
     // Üyelik bazlı kupon/kampanya kontrolleri için kimlik yalnızca oturum çerezinden alınır
     delete body.promoUserId;
+    delete body.source; // sipariş kanalı yalnızca sunucuda belirlenir
     const auth = await getAuthenticatedUser(req).catch(() => null);
     if (auth && auth.role === 'customer' && auth.user?.id) {
       body.promoUserId = auth.user.id;

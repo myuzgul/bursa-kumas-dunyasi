@@ -20,7 +20,7 @@ export function ScrollToTop() {
       aria-label="Sayfanın başına dön"
       title="Yukarı çık"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className={`fixed right-4 bottom-5 sm:right-6 sm:bottom-6 z-[90] w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#801030] hover:bg-[#6a0d28] text-white shadow-lg shadow-black/20 flex items-center justify-center transition-all duration-300 ${
+      className={`fixed right-4 bottom-5 sm:right-6 sm:bottom-6 [.kd-on_&]:bottom-20 sm:[.kd-on_&]:bottom-[5.5rem] z-[90] w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#801030] hover:bg-[#6a0d28] text-white shadow-lg shadow-black/20 flex items-center justify-center transition-all duration-300 ${
         show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >

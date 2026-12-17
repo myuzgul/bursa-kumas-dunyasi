@@ -29,6 +29,9 @@ export default function KvkkPage() {
         <p>
           Kumaş siparişlerinizin alınması, metre kesim işlemlerinin gerçekleştirilmesi, anlaşmalı kargo firmalarımız ile adrese teslimatın sağlanması, Park Bulut sistemi üzerinden e-arşiv ve e-fatura düzenlenmesi, PayTR aracılığıyla tahsilat yapılması ve yasal yükümlülüklerin yerine getirilmesi amacıyla işlenmektedir.
         </p>
+        <p>
+          Sitemizdeki &ldquo;Kumaş Danışmanı&rdquo; sohbet asistanını kullandığınızda yazdığınız mesajlar; sorularınızı yanıtlamak, talebiniz hâlinde siparişinizi oluşturmak ve hizmet kalitesini artırmak amacıyla kaydedilir. Yanıtlar yapay zekâ hizmet sağlayıcısı (Anthropic) aracılığıyla üretilir; bu amaçla mesajlarınız yurt dışındaki sunuculara aktarılabilir. Sohbet sırasında yalnızca sipariş için gerekli bilgileri paylaşmanızı rica ederiz.
+        </p>
 
         <h2 className="text-sm font-bold text-slate-900 pt-2 border-b pb-1">
           3. İlgili Kişinin Hakları

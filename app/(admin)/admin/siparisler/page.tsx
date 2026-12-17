@@ -605,6 +605,14 @@ export default function AdminOrdersManagementPage() {
                         >
                           {order.order_number}
                         </Link>
+                        {order.order_source === 'kumas_danismani' && (
+                          <div
+                            className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black border bg-rose-50 text-rose-800 border-rose-300 mr-1"
+                            title="Bu sipariş sitedeki Kumaş Danışmanı sohbetinden verildi"
+                          >
+                            DANIŞMAN
+                          </div>
+                        )}
                         {(() => {
                           const key = String(order.navlungo?.carrier_key || order.shipping_carrier_key || '').toLowerCase();
                           const name = order.navlungo?.carrier_name || order.carrier_name || '';

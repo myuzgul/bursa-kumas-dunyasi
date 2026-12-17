@@ -42,3 +42,9 @@ next-env.d.ts
 # Sunucuya özel gizli ayarlar (JWT_SECRET vb.)
 .env
 .env.production
+
+# Kumaş Danışmanı sohbet kayıtları ve ayarları (sunucuda oluşur)
+/data/assistant/
+
+# DHL web servis tanım dosyası (geçici)
+/mng.wsdl

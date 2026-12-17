@@ -4,6 +4,7 @@ import { Footer } from '@/components/storefront/Footer';
 import { LiveTracker } from '@/components/analytics/LiveTracker';
 import { NavigationProgress } from '@/components/storefront/NavigationProgress';
 import { ScrollToTop } from '@/components/storefront/ScrollToTop';
+import { KumasDanismani } from '@/components/storefront/KumasDanismani';
 
 export default function StorefrontLayout({
   children,
@@ -20,6 +21,7 @@ export default function StorefrontLayout({
       </main>
       <Footer />
       <ScrollToTop />
+      <KumasDanismani />
     </div>
   );
 }

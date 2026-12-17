@@ -52,6 +52,8 @@ export interface CreateOrderParams {
   analyticsSid?: string | null;
   /** Müşterinin seçtiği kargo firması (Navlungo ayarlarındaki anahtar: mng, ptt ...) */
   shippingCarrier?: string;
+  /** Siparişin geldiği kanal (ör. 'kumas_danismani'); boşsa site ödeme sayfası */
+  source?: string;
 }
 
 function checkoutError(message: string, code: string): Error {
@@ -308,6 +310,7 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     awaiting_payment: paymentMethod === 'paytr' ? 1 : 0,
     analytics_sid: paymentMethod === 'paytr' ? params.analyticsSid || null : undefined,
     payment_method: paymentMethod,
+    order_source: params.source || 'web',
     order_notes: params.customer.orderNotes || '',
     carrier_name: selectedCarrier ? selectedCarrier.label : '',
     shipping_carrier_key: selectedCarrier ? selectedCarrier.key : null,
