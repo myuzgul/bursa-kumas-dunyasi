@@ -33,6 +33,8 @@ export interface NavlungoSettings {
   ptt_cod_v2?: number;
   /** MNG → Aras geçişi uygulandı mı (Navlungo'da MNG yok) */
   carriers_v3?: number;
+  /** Aras kaldırıldı (yalnız PTT) */
+  carriers_v4?: number;
   updated_at?: string;
 }
 
@@ -47,10 +49,9 @@ export const DEFAULT_NAVLUNGO_SETTINGS: NavlungoSettings = {
   min_desi: 1,
   barcode_type: 'pdf',
   carriers: [
-    { key: 'aras', label: 'Aras Kargo', carrier_id: 0, is_active: 1, cod: 1 },
     { key: 'ptt', label: 'PTT Kargo', carrier_id: 14, is_active: 1, cod: 1 },
   ],
-  default_carrier: 'aras',
+  default_carrier: 'ptt',
 };
 
 const API = {
@@ -82,7 +83,15 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     }
     carriers.sort((a, b) => (a.key === 'aras' ? -1 : b.key === 'aras' ? 1 : 0));
   }
-  const defaultKey = s.carriers_v3 ? s.default_carrier : s.default_carrier === 'mng' || !s.default_carrier ? 'aras' : s.default_carrier;
+  // Aras Kargo kaldırıldı: Navlungo üzerinden yalnızca PTT (DHL/MNG ayrı entegrasyonla gelecek)
+  if (!s.carriers_v4) {
+    carriers = carriers.filter((c) => c.key !== 'aras' && c.key !== 'mng' && !/\baras\b|\bmng\b/i.test(c.label));
+    const ptt = carriers.find((c) => c.key === 'ptt');
+    if (ptt) ptt.is_active = 1;
+    else carriers.unshift({ ...DEFAULT_NAVLUNGO_SETTINGS.carriers[0] });
+  }
+  const oldDefault = String(s.default_carrier || '');
+  const defaultKey = !oldDefault || (!s.carriers_v4 && (oldDefault === 'aras' || oldDefault === 'mng')) ? 'ptt' : oldDefault;
   const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   return {
     is_active: s.is_active ? 1 : 0,
@@ -98,6 +107,7 @@ export function getNavlungoSettings(db?: DatabaseData): NavlungoSettings {
     default_carrier: carriers.some((c) => c.key === defaultKey) ? defaultKey : carriers[0]?.key || '',
     ptt_cod_v2: 1,
     carriers_v3: 1,
+    carriers_v4: 1,
     updated_at: s.updated_at,
   };
 }
@@ -120,20 +130,35 @@ export function saveNavlungoSettings(input: any): NavlungoSettings {
 }
 
 /** Ödeme sayfası için: müşteriye gösterilecek kargo firmaları (gizli bilgi içermez). */
+/**
+ * Entegrasyonu olmayan, gönderisi kargo şubesi tarafından elle kesilen firmalar.
+ * DHL eCommerce (MNG) web servisi bağlanana kadar bu şekilde çalışır.
+ */
+export const MANUAL_CARRIERS: Array<{ key: string; label: string; cod: number }> = [
+  { key: 'dhl', label: 'DHL (MNG) Kargo', cod: 1 },
+];
+
+export function manualCarrier(key: any) {
+  const k = normalizeCarrierKey(key);
+  return MANUAL_CARRIERS.find((c) => c.key === k) || null;
+}
+
 export function getPublicCarriers(db?: DatabaseData) {
   const s = getNavlungoSettings(db);
-  const list = s.carriers.filter((c) => c.is_active === 1);
+  const list = s.carriers.filter((c) => c.is_active === 1 && !MANUAL_CARRIERS.some((m) => m.key === c.key));
+  const all = [...MANUAL_CARRIERS.map((c) => ({ ...c })), ...list.map((c) => ({ key: c.key, label: c.label, cod: c.cod }))];
   return {
-    enabled: list.length > 0,
-    default_carrier: list.some((c) => c.key === s.default_carrier) ? s.default_carrier : list[0]?.key || '',
-    carriers: list.map((c) => ({ key: c.key, label: c.label, cod: c.cod })),
+    enabled: all.length > 0,
+    // Ödeme sayfasında DHL (MNG) önceden seçili gelir
+    default_carrier: MANUAL_CARRIERS[0]?.key || (list.some((c) => c.key === s.default_carrier) ? s.default_carrier : list[0]?.key || ''),
+    carriers: all,
   };
 }
 
-/** Eski siparişlerde müşterinin seçtiği "mng" artık Aras Kargo ile gönderilir */
+/** Site içi kargo anahtarı (küçük harf). Listede olmayan anahtarlar (ör. eski "aras") varsayılan firmaya düşer. */
 export function normalizeCarrierKey(key: any) {
   const k = String(key || '').trim().toLowerCase();
-  return k === 'mng' ? 'aras' : k;
+  return k;
 }
 
 export function findCarrier(key: any, db?: DatabaseData) {

@@ -220,10 +220,12 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
   const carrierOptions = getPublicCarriers(db);
   let selectedCarrier: any = null;
   if (carrierOptions.enabled) {
-    // Eski "mng" seçimi (Navlungo'da MNG yok) Aras Kargo'ya döner
-    const rawWanted = String(params.shippingCarrier || carrierOptions.default_carrier).toLowerCase();
-    const wanted = rawWanted === 'mng' ? 'aras' : rawWanted;
-    selectedCarrier = carrierOptions.carriers.find((c) => c.key === wanted) || null;
+    // Artık sunulmayan bir firma seçili kaldıysa (ör. eski "aras") varsayılan firma kullanılır
+    const wanted = String(params.shippingCarrier || carrierOptions.default_carrier).toLowerCase();
+    selectedCarrier =
+      carrierOptions.carriers.find((c) => c.key === wanted) ||
+      carrierOptions.carriers.find((c) => c.key === carrierOptions.default_carrier) ||
+      null;
     if (!selectedCarrier) {
       throw checkoutError('Lütfen geçerli bir kargo firması seçin.', 'CARRIER_INVALID');
     }

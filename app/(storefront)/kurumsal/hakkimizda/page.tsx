@@ -38,7 +38,7 @@ export default function AboutPage() {
             <strong>Yüksek Kalite Standartları:</strong> Ürünlerimizin tamamı aşınma (Martindale), sürtünme haslığı ve su iticilik testlerinden geçirilerek satışa sunulur.
           </li>
           <li>
-            <strong>Hızlı & Güvenli Teslimat:</strong> Kesilen kumaşlar özel koruyucu rulo ambalajlara sarılarak Aras Kargo / PTT Kargo güvencesiyle aynı gün sevk edilir.
+            <strong>Hızlı & Güvenli Teslimat:</strong> Kesilen kumaşlar özel koruyucu rulo ambalajlara sarılarak anlaşmalı kargo firmalarımızın güvencesiyle aynı gün sevk edilir.
           </li>
         </ul>
 

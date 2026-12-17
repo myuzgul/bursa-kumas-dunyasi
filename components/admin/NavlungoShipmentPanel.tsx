@@ -11,6 +11,9 @@ interface Info {
   carriers: Array<{ key: string; label: string; cod: number; ready: boolean }>;
   suggested_desi: number;
   total_meters: number;
+  manual_carrier?: string | null;
+  tracking_number?: string;
+  status?: string;
 }
 
 function openPdf(base64: string) {
@@ -34,6 +37,7 @@ export const NavlungoShipmentPanel: React.FC<{ orderId: string; paymentMethod?: 
   const [markShipped, setMarkShipped] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [manualTracking, setManualTracking] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +75,7 @@ export const NavlungoShipmentPanel: React.FC<{ orderId: string; paymentMethod?: 
       if (action === 'create') setMsg({ ok: true, text: `Gönderi oluşturuldu: ${data.navlungo.post_number}. Etiketi yazdırabilirsiniz.` });
       if (action === 'check') setMsg({ ok: true, text: `Durum: ${data.status.status_name || '-'}${data.status.carrier_tracking_code ? ` · Kargo takip no: ${data.status.carrier_tracking_code}` : ''}${data.status.carrier_error_message ? ` · Kargo firması hatası: ${data.status.carrier_error_message}` : ''}` });
       if (action === 'cancel') setMsg({ ok: true, text: 'Gönderi iptal edildi.' });
+      if (action === 'manual_ship') setMsg({ ok: true, text: 'Sipariş "Kargoya Verildi" yapıldı, müşteriye bilgi e-postası gönderildi.' });
       await load();
       onChange?.();
     } catch (err: any) {
@@ -99,6 +104,41 @@ export const NavlungoShipmentPanel: React.FC<{ orderId: string; paymentMethod?: 
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex gap-2">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
           Navlungo entegrasyonu henüz ayarlanmamış. API bilgilerini ve gönderici adresini Navlungo ayarlarından girin.
+        </div>
+      )}
+
+      {info.manual_carrier && !nv && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+          <div className="text-[11px] font-semibold text-amber-900 flex gap-2">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            <span>
+              Müşteri <b>{info.manual_carrier}</b> seçti. Bu gönderiyi şube elle keser. Kesildikten sonra takip numarasını girip
+              &quot;Kargoya Verildi&quot; yapın; müşteriye kargo e-postası gider.
+            </span>
+          </div>
+          {info.status === 'Kargoya_Verildi' ? (
+            <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" /> Kargoya verildi{info.tracking_number ? ` · Takip no: ${info.tracking_number}` : ''}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2 items-center">
+              <input
+                value={manualTracking}
+                onChange={(e) => setManualTracking(e.target.value)}
+                placeholder="Kargo takip no (isteğe bağlı)"
+                className="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-800"
+              />
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => act('manual_ship', { tracking_number: manualTracking })}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Truck className="w-4 h-4" /> {busy === 'manual_ship' ? 'Kaydediliyor...' : 'Kargoya Verildi'}
+              </button>
+            </div>
+          )}
+          <div className="text-[10px] text-amber-800">İsterseniz aşağıdan PTT ile Navlungo gönderisi de açabilirsiniz.</div>
         </div>
       )}
 

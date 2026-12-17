@@ -49,7 +49,7 @@ export default function AdminOrdersManagementPage() {
 
   // Toplu kargoya verme (Navlungo): Aras / PTT / müşterinin seçtiği
   const [bulkShipOpen, setBulkShipOpen] = useState(false);
-  const [bulkCarrier, setBulkCarrier] = useState<'customer' | 'aras' | 'ptt'>('customer');
+  const [bulkCarrier, setBulkCarrier] = useState<'customer' | 'ptt'>('customer');
   const [bulkShipRunning, setBulkShipRunning] = useState(false);
   const [bulkShipResults, setBulkShipResults] = useState<
     Array<{ id: string; number: string; ok: boolean; text: string; barcode?: string }>
@@ -609,9 +609,13 @@ export default function AdminOrdersManagementPage() {
                           const key = String(order.navlungo?.carrier_key || order.shipping_carrier_key || '').toLowerCase();
                           const name = order.navlungo?.carrier_name || order.carrier_name || '';
                           // Navlungo'da MNG yok: MNG seçmiş ama henüz gönderilmemiş siparişler Aras ile gider
-                          const label = key === 'ptt' || /ptt/i.test(name)
+                          const label = key === 'dhl' || /dhl/i.test(name)
+                            ? 'DHL'
+                            : key === 'ptt' || /ptt/i.test(name)
                             ? 'PTT'
-                            : key === 'aras' || /aras/i.test(name) || (key === 'mng' && !order.navlungo?.post_number)
+                            : !order.navlungo?.post_number && (key === 'aras' || key === 'mng')
+                              ? 'PTT' // Aras kaldırıldı: henüz gönderilmemiş siparişler PTT ile gider
+                              : /aras/i.test(name)
                               ? 'ARAS'
                               : /mng/i.test(name)
                                 ? 'MNG'
@@ -620,7 +624,9 @@ export default function AdminOrdersManagementPage() {
                           return (
                             <div
                               className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black border ${
-                                label === 'PTT'
+                                label === 'DHL'
+                                  ? 'bg-red-50 text-red-700 border-red-300'
+                                  : label === 'PTT'
                                   ? 'bg-yellow-50 text-yellow-800 border-yellow-300'
                                   : label === 'ARAS'
                                     ? 'bg-blue-50 text-blue-800 border-blue-300'
@@ -914,7 +920,6 @@ export default function AdminOrdersManagementPage() {
                 <div className="grid grid-cols-3 gap-2">
                   {([
                     ['customer', 'Müşterinin Seçtiği'],
-                    ['aras', 'Hepsi Aras Kargo'],
                     ['ptt', 'Hepsi PTT Kargo'],
                   ] as const).map(([k, lbl]) => (
                     <button
@@ -931,7 +936,13 @@ export default function AdminOrdersManagementPage() {
                     .filter((o) => selectedIds.includes(o.id))
                     .map((o) => {
                       const ck = String(o.shipping_carrier_key || '').toLowerCase();
-                      const k = bulkCarrier === 'customer' ? (ck === 'mng' ? 'aras' : ck).toUpperCase() || 'ARAS' : bulkCarrier.toUpperCase();
+                      const k = bulkCarrier === 'customer'
+                        ? ck === 'dhl'
+                          ? 'DHL (şube elle keser, atlanır)'
+                          : ck === 'ptt' || !ck || ck === 'aras' || ck === 'mng'
+                            ? 'PTT'
+                            : ck.toUpperCase()
+                        : bulkCarrier.toUpperCase();
                       return (
                         <div key={o.id} className="flex justify-between">
                           <span>#{o.order_number} · {o.customer_name}</span>

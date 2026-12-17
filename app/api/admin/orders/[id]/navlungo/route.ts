@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth/adminGuard';
 import { logAuditAction } from '@/lib/services/auditLogger';
 import { updateOrderStatus } from '@/lib/services/orderWorkflow';
 import {
-  cancelPost, checkPost, createPost, findCarrier, getBarcode, getNavlungoSettings, normalizeCarrierKey, resolveCarrier, suggestDesi,
+  cancelPost, checkPost, createPost, findCarrier, getBarcode, getNavlungoSettings, manualCarrier, normalizeCarrierKey, resolveCarrier, suggestDesi,
 } from '@/lib/services/navlungo';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +46,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     {
       configured: Boolean(s.is_active && s.username && s.sender_address_id),
       navlungo: order.navlungo || null,
+      // Müşteri elle kesilen bir firma seçtiyse (ör. DHL/MNG) panel bunu gösterir
+      manual_carrier: manualCarrier(order.shipping_carrier_key)?.label || null,
+      tracking_number: order.tracking_number || '',
+      status: order.status,
       carrier_key: s.carriers.some((c) => c.key === normalizeCarrierKey(order.shipping_carrier_key))
         ? normalizeCarrierKey(order.shipping_carrier_key)
         : s.default_carrier,
@@ -69,6 +73,33 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const id = String(params.id);
 
   try {
+    // Elle kesilen kargo (ör. DHL/MNG şubesi): takip numarası girilir, sipariş "Kargoya Verildi" olur
+    if (body.action === 'manual_ship') {
+      const db = dbRepo.read();
+      const order = findOrder(db, id);
+      if (!order) throw new Error('Sipariş bulunamadı.');
+      const mc = manualCarrier(body.carrier_key || order.shipping_carrier_key) || manualCarrier('dhl');
+      const tracking = String(body.tracking_number || '').replace(/\s+/g, '').slice(0, 40);
+      order.carrier_name = mc?.label || order.carrier_name;
+      order.shipping_carrier_key = mc?.key || order.shipping_carrier_key;
+      if (tracking) {
+        order.tracking_number = tracking;
+        order.tracking_url = '';
+      }
+      order.updated_at = new Date().toISOString();
+      dbRepo.write(db);
+      logAuditAction({
+        adminEmail: guard.admin?.email || 'admin',
+        adminId: guard.admin?.id,
+        action: 'MANUAL_SHIP',
+        details: `#${order.order_number} ${order.carrier_name} ile elle kargoya verildi${tracking ? ` (takip: ${tracking})` : ''}.`,
+      });
+      if (order.status !== 'Kargoya_Verildi') {
+        await updateOrderStatus(order.id, 'Kargoya_Verildi', guard.admin?.full_name || guard.admin?.email || 'Yönetici', `${order.carrier_name} ile kargoya verildi (şube).`);
+      }
+      return NextResponse.json({ success: true, tracking_number: tracking });
+    }
+
     const s = getNavlungoSettings();
     if (!s.is_active) throw new Error('Navlungo entegrasyonu kapalı. Admin > Navlungo Kargo sayfasından açın.');
 
@@ -86,6 +117,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         } else {
           throw new Error(`Bu sipariş için zaten gönderi var (${order.navlungo.post_number}). Yenisi için önce iptal edin.`);
         }
+      }
+      const mc = manualCarrier(body.carrier_key || order.shipping_carrier_key);
+      if (mc) {
+        throw new Error(`Müşteri ${mc.label} seçti: bu gönderi şube tarafından elle kesilecek. Kesildikten sonra sipariş detayından takip numarasını girip "Kargoya Verildi" yapın.`);
       }
       const picked = findCarrier(body.carrier_key || order.shipping_carrier_key || s.default_carrier) || findCarrier(s.default_carrier);
       if (!picked) throw new Error('Kargo firması seçilmedi.');
