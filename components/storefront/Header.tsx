@@ -136,8 +136,13 @@ export const Header: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
+      const q = searchQuery.trim();
       setShowSearchResults(false);
-      router.push(`/kategori/tum-kumaslar?q=${encodeURIComponent(searchQuery.trim())}`);
+      // Arama yapıldıktan sonra kutu temizlensin
+      setSearchQuery('');
+      setSearchResults([]);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      router.push(`/kategori/tum-kumaslar?q=${encodeURIComponent(q)}`);
     }
   };
 
@@ -230,7 +235,12 @@ export const Header: React.FC = () => {
                     <Link
                       key={product.id}
                       href={`/urun/${product.slug}`}
-                      onClick={() => setShowSearchResults(false)}
+                      onClick={() => {
+                        // Önerilen ürüne gidilince arama kutusu temizlensin
+                        setShowSearchResults(false);
+                        setSearchQuery('');
+                        setSearchResults([]);
+                      }}
                       className="p-3 hover:bg-slate-50 flex items-center gap-3 transition"
                     >
                       <img
