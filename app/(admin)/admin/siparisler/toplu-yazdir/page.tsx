@@ -229,6 +229,13 @@ function BulkPrintContent() {
                 </div>
               </div>
 
+              {/* Şeffaf kargo istendi (iş kağıdında belirgin) */}
+              {Number(order.transparent_cargo) === 1 && (
+                <div className="p-2.5 rounded-lg border-4 border-black bg-white text-black text-center font-black text-base tracking-wide">
+                  ★ ŞEFFAF KARGO İSTENDİ ★
+                </div>
+              )}
+
               {/* Fabric Cutting Order Note */}
               {order.order_notes && (
                 <div className="p-2.5 bg-amber-50 rounded-lg border border-amber-300 text-xs text-amber-950 font-bold flex items-center gap-2">
@@ -319,6 +326,12 @@ function BulkPrintContent() {
                     <span>Kargo{order.carrier_name ? ` (${order.carrier_name})` : ''}:</span>
                     <span>{order.shipping_total === 0 ? 'ÜCRETSİZ' : formatCurrency(order.shipping_total)}</span>
                   </div>
+                  {Number(order.transparent_cargo) === 1 && (
+                    <div className="flex justify-between text-slate-900 font-bold text-[11px]">
+                      <span>Şeffaf Kargo:</span>
+                      <span>{Number(order.transparent_cargo_fee) > 0 ? `+${formatCurrency(order.transparent_cargo_fee)}` : 'Ücretsiz'}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-slate-600 text-[11px]">
                     <span>KDV (%10 Dahil):</span>
                     <span>{formatCurrency(order.tax_total)}</span>

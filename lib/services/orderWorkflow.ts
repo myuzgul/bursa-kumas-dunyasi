@@ -1,6 +1,7 @@
 import { dbRepo } from '../db/repo';
 import { computePromotions, recordPromotionUsage, releasePromotionUsage } from './promotions';
 import { computeOrderTotals } from './cartQuote';
+import { getTransparentCargoOption } from './shippingSettings';
 import { resolveAcceptedOutlet, buildOutletOrderLine, commitOutletSale, releaseOutletSale } from './outlet';
 import { onOrderCreated } from './liveStats';
 import { getCostMap } from './productCosts';
@@ -54,6 +55,8 @@ export interface CreateOrderParams {
   shippingCarrier?: string;
   /** Siparişin geldiği kanal (ör. 'kumas_danismani'); boşsa site ödeme sayfası */
   source?: string;
+  /** Müşteri ödeme sayfasında şeffaf kargo istedi mi */
+  transparentCargo?: boolean;
 }
 
 function checkoutError(message: string, code: string): Error {
@@ -244,6 +247,7 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     freeShipping: promotions.freeShipping,
     paymentMethod,
     hasItems: orderItemsData.length > 0,
+    transparentCargo: params.transparentCargo === true,
   });
   const shippingTotal = totals.shippingTotal;
   const paymentFee = totals.paymentFee;
@@ -301,6 +305,9 @@ export async function processCheckoutOrder(params: CreateOrderParams) {
     outlet_offer_id: outletOffer ? outletOffer.id : null,
     outlet_total: outletOffer ? outletOffer.offer_price : 0,
     shipping_total: shippingTotal,
+    // Şeffaf kargo (iş kağıdında belirgin gösterilir)
+    transparent_cargo: params.transparentCargo === true && getTransparentCargoOption().active ? 1 : 0,
+    transparent_cargo_fee: totals.transparentCargoFee,
     tax_total: taxTotal,
     grand_total: grandTotal,
     status: 'Siparis_Alindi',

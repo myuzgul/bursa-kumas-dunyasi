@@ -521,6 +521,14 @@ export default function AdminOrderDetailPage() {
           )}
         </div>
 
+        {/* Şeffaf kargo istendi (iş kağıdında belirgin) */}
+        {Number(order.transparent_cargo) === 1 && (
+          <div className="p-3 rounded-lg border-4 border-black bg-white text-black text-center font-black text-base tracking-wide">
+            ★ ŞEFFAF KARGO İSTENDİ ★
+            <span className="block text-[11px] font-bold">Bu sipariş şeffaf kargo ile gönderilecek{Number(order.transparent_cargo_fee) > 0 ? ` (+${formatCurrency(order.transparent_cargo_fee)} ödendi)` : ''}</span>
+          </div>
+        )}
+
         {/* Fabric Cutting Order Note */}
         {order.order_notes && (
           <div className="p-3 bg-amber-50 rounded-lg border border-amber-300 text-xs text-amber-950 font-bold flex items-center gap-2">
@@ -637,6 +645,12 @@ export default function AdminOrderDetailPage() {
               <span>Kargo{order.carrier_name ? ` (${order.carrier_name})` : ''}:</span>
               <span>{order.shipping_total === 0 ? 'ÜCRETSİZ' : formatCurrency(order.shipping_total)}</span>
             </div>
+            {Number(order.transparent_cargo) === 1 && (
+              <div className="flex justify-between text-slate-900 font-bold">
+                <span>Şeffaf Kargo:</span>
+                <span>{Number(order.transparent_cargo_fee) > 0 ? `+${formatCurrency(order.transparent_cargo_fee)}` : 'Ücretsiz'}</span>
+              </div>
+            )}
             <div className="flex justify-between text-slate-600">
               <span>KDV (%10 Dahil):</span>
               <span>{formatCurrency(order.tax_total)}</span>

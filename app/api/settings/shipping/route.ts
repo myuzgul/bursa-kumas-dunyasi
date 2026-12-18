@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getShippingSettings } from '@/lib/services/shippingSettings';
+import { getShippingSettings, getTransparentCargoOption } from '@/lib/services/shippingSettings';
 import { getPublicCarriers } from '@/lib/services/navlungo';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,12 @@ export async function GET() {
       announcement_text: all.announcement_text,
       is_active: all.is_active,
     };
-    return NextResponse.json({ settings, carriers: getPublicCarriers() });
+    const tc = getTransparentCargoOption();
+    return NextResponse.json({
+      settings,
+      carriers: getPublicCarriers(),
+      transparent_cargo: tc.active ? tc : { active: false },
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

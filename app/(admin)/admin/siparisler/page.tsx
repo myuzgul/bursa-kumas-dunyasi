@@ -605,6 +605,14 @@ export default function AdminOrdersManagementPage() {
                         >
                           {order.order_number}
                         </Link>
+                        {Number(order.transparent_cargo) === 1 && (
+                          <div
+                            className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black border bg-slate-900 text-white border-slate-900 mr-1"
+                            title="Müşteri şeffaf kargo istedi"
+                          >
+                            ŞEFFAF
+                          </div>
+                        )}
                         {order.order_source === 'kumas_danismani' && (
                           <div
                             className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black border bg-rose-50 text-rose-800 border-rose-300 mr-1"

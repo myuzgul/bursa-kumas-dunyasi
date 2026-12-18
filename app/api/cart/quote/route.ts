@@ -28,6 +28,7 @@ export async function POST(req: Request) {
       outlet: body.outlet && body.outlet.reservationId
         ? { reservationId: String(body.outlet.reservationId), sessionId: String(body.outlet.sessionId || '') }
         : null,
+      transparentCargo: body.transparentCargo === true,
     });
 
     return NextResponse.json(quote, { headers: { 'Cache-Control': 'no-store' } });

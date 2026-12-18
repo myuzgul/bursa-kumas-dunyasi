@@ -81,6 +81,9 @@ export default function CheckoutPage() {
   // Kargo firması seçimi (Navlungo)
   const [carrierOptions, setCarrierOptions] = useState<{ enabled: boolean; default_carrier: string; carriers: Array<{ key: string; label: string; cod: number }> } | null>(null);
   const [shippingCarrier, setShippingCarrier] = useState('');
+  // Şeffaf kargo (panelden açılırsa kargo seçiminden sonra sorulur)
+  const [transparentOption, setTransparentOption] = useState<{ active: boolean; fee?: number; label?: string; description?: string } | null>(null);
+  const [transparentCargo, setTransparentCargo] = useState(false);
 
   // Payment settings and selection
   const [paymentSettings, setPaymentSettings] = useState<PublicPaymentSettings | null>(null);
@@ -180,6 +183,7 @@ export default function CheckoutPage() {
     email,
     phone,
     outlet: outletSelection,
+    transparentCargo: !!(transparentOption?.active && transparentCargo),
     debounceMs: 400,
   });
 
@@ -262,6 +266,9 @@ export default function CheckoutPage() {
           setCarrierOptions(data.carriers);
           setShippingCarrier((prev) => prev || data.carriers.default_carrier || '');
         }
+        if (data && data.transparent_cargo) {
+          setTransparentOption(data.transparent_cargo);
+        }
       })
       .catch(() => {});
   }, []);
@@ -330,7 +337,10 @@ export default function CheckoutPage() {
   const paymentFee = quote ? quote.paymentFee : localPaymentFee;
   const shippingFee = quote ? quote.shippingTotal : localShippingFee;
   const taxAmount = quote ? quote.taxTotal : (Math.max(0, discountedSubtotal - havaleDiscount) * 10) / 110;
-  const grandTotal = quote ? quote.grandTotal : Math.max(0, discountedSubtotal - havaleDiscount + shippingFee + paymentFee);
+  const transparentFee = transparentOption?.active && transparentCargo
+    ? (quote ? Number(quote.transparentCargoFee || 0) : Number(transparentOption.fee || 0))
+    : 0;
+  const grandTotal = quote ? quote.grandTotal : Math.max(0, discountedSubtotal - havaleDiscount + shippingFee + paymentFee + transparentFee);
   const couponInvalid = !!(couponCode && quote && !quote.coupon && quote.couponError);
 
   const copyIban = (iban: string) => {
@@ -383,6 +393,7 @@ export default function CheckoutPage() {
             billingAddressLine: billingDifferent ? billingAddressLine : undefined,
           },
           shippingCarrier: shippingCarrier || undefined,
+          transparentCargo: !!(transparentOption?.active && transparentCargo),
           items: items.map((i) => ({
             productId: i.productId,
             variantId: i.variantId,
@@ -748,6 +759,37 @@ export default function CheckoutPage() {
                     </label>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Şeffaf kargo (kargo seçiminden sonra sorulur) */}
+            {transparentOption?.active && (
+              <div className="pt-4 border-t border-slate-100">
+                <label
+                  className={`p-3 rounded-xl border-2 cursor-pointer transition flex items-start gap-2.5 ${
+                    transparentCargo ? 'border-blue-900 bg-blue-50/60' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={transparentCargo}
+                    onChange={(e) => setTransparentCargo(e.target.checked)}
+                  />
+                  <span className="flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">
+                        {transparentOption.label || 'Şeffaf Kargo'} istiyorum
+                      </span>
+                      <span className="text-xs font-extrabold text-blue-900">
+                        {Number(transparentOption.fee || 0) > 0 ? `+${formatCurrency(Number(transparentOption.fee || 0))}` : 'Ücretsiz'}
+                      </span>
+                    </span>
+                    {transparentOption.description && (
+                      <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">{transparentOption.description}</span>
+                    )}
+                  </span>
+                </label>
               </div>
             )}
 
@@ -1296,6 +1338,13 @@ export default function CheckoutPage() {
                   )}
                 </span>
               </div>
+
+              {transparentOption?.active && transparentCargo && (
+                <div className="flex justify-between text-slate-600">
+                  <span>{transparentOption.label || 'Şeffaf Kargo'}</span>
+                  <span>{transparentFee > 0 ? `+${formatCurrency(transparentFee)}` : 'Ücretsiz'}</span>
+                </div>
+              )}
 
               {paymentFee > 0 && (
                 <div className="flex justify-between text-amber-800 font-medium bg-amber-50 px-2 py-1 rounded">

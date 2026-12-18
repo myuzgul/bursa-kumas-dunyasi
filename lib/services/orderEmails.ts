@@ -57,6 +57,7 @@ export function sendOrderConfirmationEmails(order: any, items: any[]) {
     const isHavale = order.payment_method === 'bank_transfer';
     const totals = `<table width="100%" style="font-size:13px">
 <tr><td>Kargo</td><td style="text-align:right">${Number(order.shipping_total) > 0 ? tl(order.shipping_total) : 'Ücretsiz'}</td></tr>
+${Number(order.transparent_cargo) === 1 ? `<tr><td>Şeffaf Kargo</td><td style="text-align:right">${Number(order.transparent_cargo_fee) > 0 ? tl(order.transparent_cargo_fee) : 'Ücretsiz'}</td></tr>` : ''}
 <tr><td><b>Toplam</b></td><td style="text-align:right"><b>${tl(order.grand_total)}</b></td></tr>
 <tr><td>Ödeme</td><td style="text-align:right">${esc(method)}</td></tr></table>`;
     const havale = isHavale

@@ -36,6 +36,10 @@ export async function PUT(req: NextRequest) {
       dhl_sender_phone,
       dhl_sender_address,
       dhl_auto_generate_label,
+      transparent_cargo_active,
+      transparent_cargo_fee,
+      transparent_cargo_label,
+      transparent_cargo_description,
     } = body;
 
     const db = readDb();
@@ -66,6 +70,18 @@ export async function PUT(req: NextRequest) {
       dhl_sender_phone: dhl_sender_phone !== undefined ? String(dhl_sender_phone).trim() : (current.dhl_sender_phone || '0 (542) 393 98 16'),
       dhl_sender_address: dhl_sender_address !== undefined ? String(dhl_sender_address).trim() : (current.dhl_sender_address || 'Anadolu, 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa'),
       dhl_auto_generate_label: dhl_auto_generate_label !== undefined ? Number(dhl_auto_generate_label) : (current.dhl_auto_generate_label ?? 1),
+      transparent_cargo_active:
+        transparent_cargo_active !== undefined ? (Number(transparent_cargo_active) ? 1 : 0) : (current.transparent_cargo_active ?? 0),
+      transparent_cargo_fee:
+        transparent_cargo_fee !== undefined
+          ? Math.max(0, Math.round((Number(transparent_cargo_fee) || 0) * 100) / 100)
+          : (current.transparent_cargo_fee ?? 15),
+      transparent_cargo_label:
+        transparent_cargo_label !== undefined ? String(transparent_cargo_label).trim().slice(0, 60) || 'Şeffaf Kargo' : (current.transparent_cargo_label || 'Şeffaf Kargo'),
+      transparent_cargo_description:
+        transparent_cargo_description !== undefined
+          ? String(transparent_cargo_description).trim().slice(0, 300)
+          : (current.transparent_cargo_description || ''),
       updated_at: new Date().toISOString(),
     };
 

@@ -5,7 +5,7 @@
  */
 import { dbRepo, type DatabaseData } from '../db/repo';
 import { computePromotions, round2, type PricedLine, type PromoCustomer, type PromotionResult } from './promotions';
-import { calculateShippingFee } from './shippingSettings';
+import { calculateShippingFee, getTransparentCargoOption } from './shippingSettings';
 import { calculatePaymentAdjustments } from './paymentSettings';
 import { resolveAcceptedOutlet, toPublicOffer } from './outlet';
 
@@ -24,6 +24,7 @@ export interface OrderTotals {
   carrierName: string;
   paymentFee: number;
   paymentDiscount: number;
+  transparentCargoFee: number;
   taxTotal: number;
   grandTotal: number;
 }
@@ -62,6 +63,8 @@ export function computeOrderTotals(params: {
   freeShipping: boolean;
   paymentMethod: string;
   hasItems: boolean;
+  /** Müşteri şeffaf kargo istedi mi (ayar kapalıysa yok sayılır) */
+  transparentCargo?: boolean;
 }): OrderTotals {
   const subtotal = round2(params.subtotal);
   const shipping = calculateShippingFee(subtotal);
@@ -74,10 +77,13 @@ export function computeOrderTotals(params: {
     paymentMethod: params.paymentMethod,
   });
 
+  const tc = getTransparentCargoOption();
+  const transparentCargoFee = params.transparentCargo && tc.active && params.hasItems ? round2(tc.fee) : 0;
+
   const taxRate = 10;
   const taxTotal = round2(((subtotal - params.totalDiscount - pay.paymentDiscount) * taxRate) / (100 + taxRate));
   const grandTotal = round2(
-    Math.max(0, subtotal - params.totalDiscount - pay.paymentDiscount + shippingTotal + pay.paymentFee)
+    Math.max(0, subtotal - params.totalDiscount - pay.paymentDiscount + shippingTotal + pay.paymentFee + transparentCargoFee)
   );
 
   return {
@@ -89,6 +95,7 @@ export function computeOrderTotals(params: {
     carrierName: shipping.carrierName,
     paymentFee: pay.paymentFee,
     paymentDiscount: pay.paymentDiscount,
+    transparentCargoFee,
     taxTotal,
     grandTotal,
   };
@@ -100,6 +107,7 @@ export function buildCartQuote(params: {
   customer?: PromoCustomer;
   paymentMethod?: string | null;
   outlet?: { reservationId?: string; sessionId?: string } | null;
+  transparentCargo?: boolean;
 }) {
   const db = dbRepo.read();
   const lines = priceCartLines(db, params.items || []);
@@ -132,6 +140,7 @@ export function buildCartQuote(params: {
     freeShipping: promo.freeShipping,
     paymentMethod: params.paymentMethod || 'paytr',
     hasItems: lines.length > 0,
+    transparentCargo: !!params.transparentCargo,
   });
 
   return {

@@ -38,6 +38,7 @@ export interface CartQuote {
   carrierName: string;
   paymentFee: number;
   paymentDiscount: number;
+  transparentCargoFee?: number;
   taxTotal: number;
   grandTotal: number;
 }
@@ -48,6 +49,7 @@ export interface QuoteOptions {
   email?: string;
   phone?: string;
   outlet?: { reservationId: string; sessionId: string } | null;
+  transparentCargo?: boolean;
   enabled?: boolean;
   debounceMs?: number;
 }
@@ -68,6 +70,7 @@ export async function fetchCartQuote(items: CartItem[], opts: QuoteOptions = {})
         email: opts.email || undefined,
         phone: opts.phone || undefined,
         outlet: opts.outlet || undefined,
+        transparentCargo: opts.transparentCargo ? true : undefined,
       }),
     });
     if (!res.ok) return null;
@@ -94,6 +97,7 @@ export function useCartQuote(items: CartItem[], opts: QuoteOptions = {}) {
     e: opts.email || '',
     ph: opts.phone || '',
     o: opts.outlet?.reservationId || '',
+    tc: opts.transparentCargo ? 1 : 0,
   });
 
   useEffect(() => {

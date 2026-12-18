@@ -64,9 +64,10 @@ function buildLines(order: any, items: any[]) {
     total: Number(it.total_price) || 0,
   }));
   const ship = Number(order.shipping_total) || 0;
+  const tcFee = Number(order.transparent_cargo) === 1 ? Number(order.transparent_cargo_fee) || 0 : 0;
   const target = Number(order.grand_total) || 0;
   const itemsSum = lines.reduce((t, l) => t + l.total, 0);
-  const diff = Math.round((target - itemsSum - ship) * 100) / 100;
+  const diff = Math.round((target - itemsSum - ship - tcFee) * 100) / 100;
 
   if (diff < -0.009 && itemsSum > 0) {
     // İndirim (kupon / sepette indirim / ödeme indirimi): ürün satırlarına oranla dağıtılır
@@ -78,6 +79,7 @@ function buildLines(order: any, items: any[]) {
     });
   }
   if (ship > 0) lines.push({ name: 'Kargo Ücreti', qty: 1, total: ship });
+  if (tcFee > 0) lines.push({ name: 'Şeffaf Kargo', qty: 1, total: tcFee });
   if (diff > 0.009) lines.push({ name: 'Hizmet Bedeli', qty: 1, total: diff }); // ör. kapıda ödeme bedeli
   return lines;
 }

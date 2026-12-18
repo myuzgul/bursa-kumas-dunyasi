@@ -35,6 +35,12 @@ export default function AdminShippingSettingsPage() {
   const [dhlSenderAddress, setDhlSenderAddress] = useState<string>('Anadolu, 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa');
   const [dhlAutoLabel, setDhlAutoLabel] = useState<number>(1);
 
+  // Şeffaf kargo (ödeme sayfasında kargodan sonra sorulan ek hizmet)
+  const [tcActive, setTcActive] = useState<number>(0);
+  const [tcFee, setTcFee] = useState<number>(15);
+  const [tcLabel, setTcLabel] = useState<string>('Şeffaf Kargo');
+  const [tcDesc, setTcDesc] = useState<string>('');
+
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [successMsg, setSuccessMsg] = useState<string>('');
@@ -61,6 +67,10 @@ export default function AdminShippingSettingsPage() {
           setDhlSenderPhone(data.settings.dhl_sender_phone || '0 (542) 393 98 16');
           setDhlSenderAddress(data.settings.dhl_sender_address || 'Anadolu, 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa');
           setDhlAutoLabel(data.settings.dhl_auto_generate_label ?? 1);
+          setTcActive(Number(data.settings.transparent_cargo_active) === 1 ? 1 : 0);
+          setTcFee(data.settings.transparent_cargo_fee ?? 15);
+          setTcLabel(data.settings.transparent_cargo_label || 'Şeffaf Kargo');
+          setTcDesc(data.settings.transparent_cargo_description || '');
         }
       }
     } catch (e) {
@@ -100,6 +110,10 @@ export default function AdminShippingSettingsPage() {
           dhl_sender_phone: dhlSenderPhone,
           dhl_sender_address: dhlSenderAddress,
           dhl_auto_generate_label: dhlAutoLabel,
+          transparent_cargo_active: tcActive,
+          transparent_cargo_fee: Number(tcFee),
+          transparent_cargo_label: tcLabel,
+          transparent_cargo_description: tcDesc,
         }),
       });
 
@@ -257,6 +271,61 @@ export default function AdminShippingSettingsPage() {
                   placeholder="Örn: DHL Kargo"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
+              </div>
+
+              {/* Şeffaf Kargo */}
+              <div className="space-y-3 pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 text-sm block">Şeffaf Kargo Seçeneği</label>
+                    <p className="text-[11px] text-slate-500">
+                      Açıkken ödeme sayfasında kargo seçiminden sonra müşteriye sorulur; seçerse ücret siparişe eklenir ve iş kağıdında belirgin görünür.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTcActive(tcActive ? 0 : 1)}
+                    className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black border transition ${
+                      tcActive ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-100 text-slate-500 border-slate-300'
+                    }`}
+                  >
+                    {tcActive ? 'AÇIK' : 'KAPALI'}
+                  </button>
+                </div>
+                {tcActive ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-semibold text-slate-600 block mb-1">Ücret (TL)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        value={tcFee}
+                        onChange={(e) => setTcFee(parseFloat(e.target.value) || 0)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="font-semibold text-slate-600 block mb-1">Görünen ad</label>
+                      <input
+                        type="text"
+                        value={tcLabel}
+                        onChange={(e) => setTcLabel(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="font-semibold text-slate-600 block mb-1">Müşteriye gösterilecek açıklama</label>
+                      <textarea
+                        rows={2}
+                        value={tcDesc}
+                        onChange={(e) => setTcDesc(e.target.value)}
+                        placeholder="Örn: Siparişiniz şeffaf kargo poşetiyle gönderilir."
+                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               {/* Kargo entegrasyonu: Navlungo */}
