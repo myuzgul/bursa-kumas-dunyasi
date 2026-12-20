@@ -35,7 +35,24 @@ export function getOrganizationSchema() {
   };
 }
 
-export function getProductSchema(product: any, reviews: any[] = []) {
+const stripHtml = (v: unknown) => String(v || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const absUrl = (u: unknown) => {
+  const s = String(u || '');
+  if (!s) return s;
+  return /^https?:\/\//i.test(s) ? s : `${SITE_URL}${s.startsWith('/') ? '' : '/'}${s}`;
+};
+
+/** Stok takibi kapalı ürünler satışta kabul edilir; takipliyse stok > 0 olmalı */
+export function isProductInStock(product: any) {
+  if (Number(product.track_stock) !== 1) return true;
+  return Number(product.stock_meter) > 0;
+}
+
+export interface ProductSchemaShipping {
+  cost: number; // TL
+}
+
+export function getProductSchema(product: any, reviews: any[] = [], shipping?: ProductSchemaShipping) {
   const ratingValue = reviews.length > 0
     ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
     : '5.0';
@@ -44,8 +61,8 @@ export function getProductSchema(product: any, reviews: any[] = []) {
     '@context': 'https://schema.org/',
     '@type': 'Product',
     name: product.name,
-    image: [product.main_image_url],
-    description: product.short_description || product.description,
+    image: [absUrl(product.main_image_url)].filter(Boolean),
+    description: stripHtml(product.short_description || product.description || product.name).substring(0, 5000),
     sku: product.sku,
     mpn: product.sku,
     brand: {
@@ -59,7 +76,19 @@ export function getProductSchema(product: any, reviews: any[] = []) {
       price: (product.discount_price || product.base_price).toString(),
       priceValidUntil: '2027-12-31',
       itemCondition: 'https://schema.org/NewCondition',
-      availability: product.stock_meter > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      availability: isProductInStock(product) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      ...(shipping && {
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingRate: { '@type': 'MonetaryAmount', value: String(Math.max(0, Number(shipping.cost) || 0)), currency: 'TRY' },
+          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'TR' },
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' },
+            transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' },
+          },
+        },
+      }),
       seller: {
         '@type': 'Organization',
         name: SITE_NAME,

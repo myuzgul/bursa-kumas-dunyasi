@@ -5,6 +5,9 @@ import type { Metadata } from 'next';
 import { dbRepo } from '@/lib/db/repo';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/utils/seo';
+import { getShippingSettings } from '@/lib/services/shippingSettings';
+import { getCategoryGuide } from '@/lib/content/categoryGuides';
+import Link from 'next/link';
 import { parseYoutubeId, youtubeThumbnail } from '@/lib/utils/youtube';
 import { feedImageUrl } from '@/lib/services/metaFeed';
 
@@ -20,14 +23,27 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const product = db.products?.find((p: any) => p.slug === params.slug && p.is_active === 1);
   if (!product) return {};
 
-  const description = String(product.short_description || product.description || product.name || '')
+  // Google açıklaması: fiyat + ürün açıklamasının başı + alışveriş avantajları (en fazla ~160 karakter)
+  const price = Number(product.discount_price || product.base_price) || 0;
+  const priceText = price > 0 ? ` metre fiyatı ${price.toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(price) ? 0 : 2, maximumFractionDigits: 2 })} TL.` : '.';
+  const head = `${product.name}${priceText}`;
+  const tail = ' 0,5 m kesim, hızlı kargo, kapıda ödeme.';
+  const body = String(product.short_description || product.description || '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .substring(0, 160);
+    .trim();
+  const room = 160 - head.length - tail.length - 1;
+  let bodyPart = '';
+  if (body && room > 25) {
+    bodyPart = body.length > room ? body.substring(0, room).replace(/\s+\S*$/, '') + '…' : body;
+    bodyPart = ' ' + bodyPart;
+  }
+  const description = `${head}${bodyPart}${tail}`.trim();
+  // Başlıkta "kumaş" kelimesi yoksa eklenir: "Sofia Keten Kumaş - Metre Fiyatı"
+  const hasKumas = /kuma[sş]/i.test(product.name || '');
   return {
     // Site adı şablonla eklenir ("… | Bursa Kumaş Dünyası")
-    title: `${product.name} - Metre Fiyatı`,
+    title: hasKumas ? `${product.name} - Metre Fiyatı` : `${product.name} Kumaş - Metre Fiyatı`,
     description,
     // Renk / reklam parametreli adresler (?v=, ?renk=, utm…) tek adrese toplanır
     alternates: { canonical: `/urun/${product.slug}` },
@@ -97,7 +113,10 @@ export default function ProductPage({ params }: ProductPageProps) {
     allImages = [...base.slice(0, 1), videoItem, ...base.slice(1)];
   }
 
-  const productSchema = getProductSchema(product, reviews);
+  let shippingCost = 0;
+  try { shippingCost = Number(getShippingSettings().shipping_cost) || 0; } catch {}
+  const productSchema = getProductSchema(product, reviews, { cost: shippingCost });
+  const guide = getCategoryGuide(category?.slug);
   const breadcrumbs = [
     { name: 'Anasayfa', url: '/' },
     { name: category ? category.name : 'Kumaşlar', url: category ? `/kategori/${category.slug}` : '/kategori/tum-kumaslar' },
@@ -125,6 +144,17 @@ export default function ProductPage({ params }: ProductPageProps) {
         reviews={reviews}
         relatedProducts={relatedProducts}
       />
+
+      {/* Kumaş türü hakkında kısa bilgi + kategori linki (kategori rehberi varsa) */}
+      {guide && category && (
+        <section className="mt-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 text-sm text-slate-600 leading-relaxed space-y-2">
+          <h2 className="text-base sm:text-lg font-black text-slate-900">{guide.heading}</h2>
+          <p>{guide.intro[0]}</p>
+          <Link href={`/kategori/${category.slug}`} className="inline-block text-xs font-bold text-blue-900 hover:underline">
+            Tüm {category.name} kumaşları ve sık sorulan sorular →
+          </Link>
+        </section>
+      )}
     </div>
   );
 }
