@@ -15,8 +15,40 @@ import {
   Truck, Star, Layers, Scissors, HeartHandshake
 } from 'lucide-react';
 import { getOrganizationSchema } from '@/lib/utils/seo';
+import type { Metadata } from 'next';
+import { getShippingSettings } from '@/lib/services/shippingSettings';
 
 export const revalidate = 60; // ISR cache revalidation
+
+// Google'da görünen ana sayfa başlığı ve açıklaması
+export function generateMetadata(): Metadata {
+  let freeShip = '';
+  try {
+    const t = Number(getShippingSettings().free_shipping_threshold) || 0;
+    if (t > 0) freeShip = ` ${t.toLocaleString('tr-TR')} TL üzeri ücretsiz kargo,`;
+  } catch {}
+  const title = "Bursa Kumaş Dünyası – Bursa'nın Online Kumaş Pazarı";
+  const description =
+    `1994'ten beri Bursa'dan metre ile kumaş: viskon, keten, modal cupra, krep, saten, müslin ve nevresimlik. Fabrika fiyatı, 0,5 m kesim,${freeShip} kapıda ödeme.`;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: '/' },
+    openGraph: { title, description, url: '/' },
+  };
+}
+
+// Ana sayfa alt tanıtım bölümündeki kategori linkleri
+const INTRO_LINKS: Array<{ href: string; label: string }> = [
+  { href: '/kategori/viskon-kumaslar', label: 'Viskon Kumaş' },
+  { href: '/kategori/keten', label: 'Keten Kumaş' },
+  { href: '/kategori/modal', label: 'Modal Cupra' },
+  { href: '/kategori/krep-kumaslar', label: 'Krep Kumaş' },
+  { href: '/kategori/saten', label: 'Saten Kumaş' },
+  { href: '/kategori/oduncu-kumaslar', label: 'Oduncu Kumaş' },
+  { href: '/kategori/nevresimlik', label: 'Nevresimlik Kumaş' },
+  { href: '/kategori/tum-kumaslar', label: 'Tüm Kumaşlar' },
+];
 
 export default function HomePage() {
   const db = dbRepo.readCatalog();
@@ -246,6 +278,42 @@ export default function HomePage() {
       )}
 
       </div>
+
+      {/* SEO TANITIM: Bursa'nın online kumaş pazarı */}
+      <section className="max-w-7xl mx-auto px-4 mt-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-slate-600 text-sm leading-relaxed space-y-3">
+          {liveBanners.length > 0 ? (
+            <h1 className="text-lg sm:text-xl font-black text-slate-900">Bursa&apos;nın Online Kumaş Pazarı</h1>
+          ) : (
+            <h2 className="text-lg sm:text-xl font-black text-slate-900">Bursa&apos;nın Online Kumaş Pazarı</h2>
+          )}
+          <p>
+            Bursa Kumaş Dünyası, 1994&apos;ten bu yana Türkiye&apos;nin tekstil merkezi Bursa&apos;da kumaş satışı yapıyor.
+            Viskon, keten, modal cupra, krep, saten, müslin, şönil ve nevresimlik kumaşlarımızı artık internetten metre ile
+            sipariş edebilir, fabrika fiyatına kapınıza kadar getirtebilirsiniz.
+          </p>
+          <p>
+            Bursa kumaş pazarını gezmeye vakit bulamayanlar için yüzlerce çeşit tek yerde: giyimlik, abiyelik, döşemelik ve
+            perdelik kumaşları renk ve desen seçenekleriyle inceleyin, ihtiyacınız kadarını 0,5 metre hassasiyetle kestirin.
+            Terziler, atölyeler ve butikler için toptan kumaş alımlarında da yanınızdayız.
+          </p>
+          <p>
+            Siparişleriniz özenle paketlenip anlaşmalı kargo firmalarımızla tüm Türkiye&apos;ye gönderilir. Kredi kartı,
+            havale/EFT veya kapıda ödeme seçenekleriyle güvenle alışveriş yapabilirsiniz.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            {INTRO_LINKS.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-100 px-3 py-1.5 rounded-full transition"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
