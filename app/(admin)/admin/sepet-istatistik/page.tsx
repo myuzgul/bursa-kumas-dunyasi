@@ -395,6 +395,85 @@ export default function LiveCartStatsPage() {
             )}
           </div>
 
+          {/* Ödeme adımı detayı: müşteri nerede vazgeçiyor? */}
+          {data.checkout_detail && (
+            <Card title="Ödeme Adımı Detayı" icon={<CreditCard className="w-3.5 h-3.5" />}>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
+                <div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Ödeme yöntemine göre sonuç</div>
+                  {data.checkout_detail.payment_methods.length === 0 ? (
+                    <div className="text-slate-400">Bu aralıkta sipariş yok.</div>
+                  ) : (
+                    <table className="w-full">
+                      <thead>
+                        <tr className="text-[10px] uppercase text-slate-400">
+                          <th className="text-left py-1">Yöntem</th>
+                          <th className="text-right py-1">Deneme</th>
+                          <th className="text-right py-1">Tamam</th>
+                          <th className="text-right py-1">Başarısız</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {data.checkout_detail.payment_methods.map((m: any) => (
+                          <tr key={m.method}>
+                            <td className="py-1.5 font-semibold text-slate-800">{m.label}</td>
+                            <td className="py-1.5 text-right">{m.created}</td>
+                            <td className="py-1.5 text-right text-emerald-700 font-bold">{m.completed}</td>
+                            <td className="py-1.5 text-right text-rose-600 font-bold">
+                              {m.failed + m.cancelled}
+                              {m.pending > 0 && <span className="text-amber-600 font-normal"> (+{m.pending} bekliyor)</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  <div className="text-[10px] text-slate-400 mt-2 leading-snug">
+                    Kartta "Başarısız": PayTR ekranında kartı reddedilen veya ödemeyi yarıda bırakan. Diğerlerinde iptal edilen siparişler.
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Kart ödemesi neden tamamlanmadı?</div>
+                  {data.checkout_detail.card_fail_reasons.length === 0 ? (
+                    <div className="text-slate-400">Başarısız kart ödemesi yok.</div>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {data.checkout_detail.card_fail_reasons.map((r: any) => (
+                        <li key={r.key} className="flex justify-between gap-3">
+                          <span className="text-slate-700">{r.key}</span>
+                          <span className="font-bold text-slate-900">{r.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                    Sipariş verirken çıkan uyarılar ({data.checkout_detail.submit_errors})
+                  </div>
+                  {data.checkout_detail.error_reasons.length === 0 ? (
+                    <div className="text-slate-400">Henüz kayıt yok.</div>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {data.checkout_detail.error_reasons.map((r: any) => (
+                        <li key={r.key} className="flex justify-between gap-3">
+                          <span className="text-slate-700">{r.key}</span>
+                          <span className="font-bold text-slate-900">{r.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {data.checkout_detail.submit_methods.length > 0 && (
+                    <div className="mt-3 text-[11px] text-slate-500">
+                      "Siparişi Tamamla"ya basanların seçtiği yöntem:{' '}
+                      {data.checkout_detail.submit_methods.map((m: any) => `${m.label} ${m.count}`).join(' • ')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
+
           {/* Canlı ziyaretçiler */}
           <Card title={`Şu An Sitede Olanlar (${live.list.length})`} icon={<Users className="w-3.5 h-3.5" />}>
             {live.list.length === 0 ? (

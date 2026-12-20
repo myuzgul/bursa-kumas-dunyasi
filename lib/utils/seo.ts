@@ -12,7 +12,7 @@ export function getOrganizationSchema() {
     '@type': 'Organization',
     name: SITE_NAME,
     url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
+    logo: `${SITE_URL}/logo.svg`,
     contactPoint: {
       '@type': 'ContactPoint',
       telephone: '+90-542-393-98-16',
@@ -28,6 +28,43 @@ export function getOrganizationSchema() {
       addressRegion: 'Bursa',
       addressCountry: 'TR',
     },
+    sameAs: [
+      'https://www.instagram.com/bursakumasdunyasi',
+      'https://www.facebook.com/bursakumasdunyasi',
+    ],
+  };
+}
+
+/** Mağaza (yerel işletme) bilgisi: adres, telefon, çalışma saatleri */
+export function getLocalBusinessSchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Store',
+    '@id': `${SITE_URL}/#magaza`,
+    name: SITE_NAME,
+    url: SITE_URL,
+    image: `${SITE_URL}/logo.svg`,
+    logo: `${SITE_URL}/logo.svg`,
+    telephone: '+90-542-393-98-16',
+    email: 'destek@bursakumasdunyasi.com',
+    priceRange: '₺₺',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Anadolu Mah. 2. Kanarya Sk. No:3/A',
+      postalCode: '16350',
+      addressLocality: 'Yıldırım',
+      addressRegion: 'Bursa',
+      addressCountry: 'TR',
+    },
+    hasMap: 'https://www.google.com/maps?q=Bursa+Kuma%C5%9F+D%C3%BCnyas%C4%B1+Y%C4%B1ld%C4%B1r%C4%B1m',
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        opens: '09:00',
+        closes: '18:00',
+      },
+    ],
     sameAs: [
       'https://www.instagram.com/bursakumasdunyasi',
       'https://www.facebook.com/bursakumasdunyasi',
@@ -134,7 +171,7 @@ export function getArticleSchema(article: any) {
       name: SITE_NAME,
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE_URL}/logo.png`,
+        url: `${SITE_URL}/logo.svg`,
       },
     },
     description: article.summary,

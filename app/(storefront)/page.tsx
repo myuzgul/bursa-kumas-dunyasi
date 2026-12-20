@@ -14,7 +14,7 @@ import {
   ArrowRight, ShieldCheck, Award, Sparkles, CheckCircle2, 
   Truck, Star, Layers, Scissors, HeartHandshake
 } from 'lucide-react';
-import { getOrganizationSchema } from '@/lib/utils/seo';
+import { getOrganizationSchema, getLocalBusinessSchema } from '@/lib/utils/seo';
 import type { Metadata } from 'next';
 import { getShippingSettings } from '@/lib/services/shippingSettings';
 
@@ -84,6 +84,10 @@ export default function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(getLocalBusinessSchema()) }}
       />
 
       {/* 1. HERO BANNER SECTION */}

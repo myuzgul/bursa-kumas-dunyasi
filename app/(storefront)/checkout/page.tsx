@@ -198,6 +198,47 @@ export default function CheckoutPage() {
     return () => clearTimeout(t);
   }, [city]);
 
+  // Satış hunisi: form eksiksiz dolduruldu mu? (sayfa başına bir kez bildirilir)
+  const formTrackedRef = React.useRef(false);
+  useEffect(() => {
+    if (formTrackedRef.current) return;
+    const ok =
+      fullName.trim().length >= 3 &&
+      new RegExp(`^${PHONE_PATTERN}$`).test(phone.trim()) &&
+      /\S+@\S+\.\S+/.test(email.trim()) &&
+      city.trim() &&
+      district.trim() &&
+      addressLine.trim().length >= 5;
+    if (!ok) return;
+    const t = setTimeout(() => {
+      if (formTrackedRef.current) return;
+      formTrackedRef.current = true;
+      liveTrack({ t: 'cof' });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [fullName, phone, email, city, district, addressLine]);
+
+  // Satış hunisi: sipariş verirken çıkan hata / eksik alan uyarısı
+  const trackCheckoutError = (m: string) => {
+    try {
+      liveTrack({ t: 'coe', m: String(m || '').slice(0, 90) });
+    } catch {}
+  };
+  const lastInvalidRef = React.useRef(0);
+  const handleInvalidField = (e: React.FormEvent<HTMLFormElement>) => {
+    const el = e.target as HTMLElement;
+    const wrapLabel = el.closest('label')?.textContent || '';
+    const sibLabel = el.closest('div')?.querySelector('label')?.textContent || '';
+    const label = (sibLabel || wrapLabel || (el as any).name || 'alan').replace(/\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    trackCheckoutError(`Eksik/hatalı alan: ${label}`);
+    // Tarayıcı geçersiz alan yüzünden gönderimi durdurdu: yine de "Siparişi Tamamla"ya basıldı say
+    const now = Date.now();
+    if (now - lastInvalidRef.current > 3000) {
+      lastInvalidRef.current = now;
+      liveTrack({ t: 'cos', pm: selectedPaymentMethod });
+    }
+  };
+
   const consentInitRef = React.useRef(true);
   useEffect(() => {
     if (consentInitRef.current) {
@@ -351,17 +392,21 @@ export default function CheckoutPage() {
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    liveTrack({ t: 'cos', pm: selectedPaymentMethod });
     if (!agreeTerms) {
       setErrorMessage('Lütfen Mesafeli Satış Sözleşmesi ve Ön Bilgilendirme Formunu onaylayınız.');
+      trackCheckoutError('Sözleşme onayı işaretlenmedi');
       return;
     }
     if (items.length === 0) {
       setErrorMessage('Sepetiniz boş.');
+      trackCheckoutError('Sepet boş');
       return;
     }
 
     if (couponInvalid) {
       setErrorMessage(`Kupon uygulanamıyor: ${quote?.couponError}. Lütfen kuponu kaldırıp tekrar deneyin.`);
+      trackCheckoutError('Kupon uygulanamadı');
       return;
     }
 
@@ -470,6 +515,7 @@ export default function CheckoutPage() {
       router.push(`/siparis-basarili?order=${data.order.order_number}`);
     } catch (err: any) {
       setErrorMessage(err.message || 'Bir hata oluştu.');
+      trackCheckoutError(err.message || 'Bir hata oluştu.');
       setIsSubmitting(false);
       setIsOrderCompleted(false);
     }
@@ -592,7 +638,7 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmitOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <form onSubmit={handleSubmitOrder} onInvalidCapture={handleInvalidField} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* LEFT COLUMN: Customer & Address & Payment (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           {/* Size Özel Outlet Fırsatı (süreli) */}

@@ -18,12 +18,29 @@ function getOrders(): any[] {
   const now = Date.now();
   if (g.__bkdLiveOrders && now - g.__bkdLiveOrders.at < 30000) return g.__bkdLiveOrders.orders;
   const db = dbRepo.read();
+  // Yarım kalan kart ödemelerinin nedeni (PayTR bildirimi sipariş geçmişine not olarak yazılır)
+  const failNotes = new Map<string, string>();
+  for (const h of db.order_status_history || []) {
+    if (h && h.changed_by === 'Sistem (Kart ödemesi)' && h.order_id && !failNotes.has(h.order_id)) {
+      const note = String(h.notes || '');
+      const m = note.match(/PayTR ödemesi tamamlanmadı:\s*(.+)$/);
+      failNotes.set(
+        h.order_id,
+        m ? m[1].trim().slice(0, 80) : /40 dakika/.test(note) ? 'Ödeme sayfasında bırakıldı (40 dk içinde ödeme yok)' : note.slice(0, 80)
+      );
+    }
+  }
   const orders = (db.orders || []).map((o: any) => ({
     created_at: o.created_at,
     status: o.status,
     grand_total: o.grand_total,
     shipping_address: o.shipping_address,
     billing_address: o.billing_address,
+    payment_method: o.payment_method,
+    payment_status: o.payment_status,
+    abandoned_card: o.abandoned_card,
+    awaiting_payment: o.awaiting_payment,
+    card_fail_reason: Number(o.abandoned_card) === 1 ? failNotes.get(o.id) || '' : '',
   }));
   g.__bkdLiveOrders = { at: now, orders };
   return orders;

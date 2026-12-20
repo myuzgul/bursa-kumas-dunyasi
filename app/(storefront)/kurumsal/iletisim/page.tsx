@@ -1,9 +1,11 @@
 import React from 'react';
 import { MapPin, Phone, Mail, MessageCircle, Clock } from 'lucide-react';
+import { getLocalBusinessSchema } from '@/lib/utils/seo';
 
 export const metadata = {
-  title: 'İletişim',
-  description: 'Bursa Kumaş Dünyası iletişim bilgileri: adres, telefon, WhatsApp ve e-posta.',
+  title: 'İletişim ve Mağaza Adresi - Yıldırım / Bursa',
+  description: 'Bursa Kumaş Dünyası mağaza adresi: Anadolu Mah. 2. Kanarya Sk. No:3/A Yıldırım/Bursa. Pazartesi–Cumartesi 09:00–18:00. Telefon, WhatsApp ve e-posta bilgileri.',
+  alternates: { canonical: '/kurumsal/iletisim' },
 };
 
 const ADDRESS = 'Anadolu Mah. 2. Kanarya Sk. No:3/A, 16350 Yıldırım/Bursa';
@@ -15,6 +17,7 @@ export default function ContactPage() {
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(ADDRESS)}&output=embed`;
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(getLocalBusinessSchema()) }} />
       <div className="text-center space-y-3">
         <h1 className="text-3xl sm:text-4xl font-black text-slate-900">İletişim</h1>
         <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
@@ -59,6 +62,7 @@ export default function ContactPage() {
             <div>
               <div className="font-bold text-slate-900">Çalışma Saatleri</div>
               <div>Pazartesi – Cumartesi, 09:00 – 18:00</div>
+              <div className="text-slate-500">Pazar kapalı</div>
             </div>
           </div>
         </div>

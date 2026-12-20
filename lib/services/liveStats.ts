@@ -77,6 +77,11 @@ interface DayAgg {
   recovered_orders: number;
   recovered_revenue: number;
   tracked_orders: number;
+  form_sessions?: number; // ödeme formunu eksiksiz dolduran
+  submit_sessions?: number; // "Siparişi Tamamla"ya basan
+  submit_errors?: number; // sipariş verilirken çıkan hata / eksik alan uyarısı
+  error_reasons?: Record<string, number>;
+  submit_methods?: Record<string, number>;
   views_by: Record<string, number>;
   adds_by: Record<string, number>;
   removes_by: Record<string, number>;
@@ -94,7 +99,12 @@ interface DaySets {
   vw: string[];
   c: string[];
   co: string[];
+  f?: string[];
+  s?: string[];
+  nr?: string[];
 }
+
+type DaySetLive = { v: Set<string>; vw: Set<string>; c: Set<string>; co: Set<string>; f: Set<string>; s: Set<string>; nr: Set<string> };
 
 export interface LiveSettings {
   auto_email_enabled: boolean;
@@ -202,6 +212,11 @@ function emptyDay(): DayAgg {
     recovered_orders: 0,
     recovered_revenue: 0,
     tracked_orders: 0,
+    form_sessions: 0,
+    submit_sessions: 0,
+    submit_errors: 0,
+    error_reasons: {},
+    submit_methods: {},
     views_by: {},
     adds_by: {},
     removes_by: {},
@@ -303,7 +318,7 @@ interface Runtime {
   dirty: boolean;
   file: StoreFile;
   visitors: Map<string, Visitor>;
-  sets: Map<string, { v: Set<string>; vw: Set<string>; c: Set<string>; co: Set<string> }>;
+  sets: Map<string, DaySetLive>;
   ipCity: Map<string, string>;
   timersStarted: boolean;
   reminderRunning: boolean;
@@ -349,6 +364,9 @@ function load(): Runtime {
             vw: new Set(s.vw || []),
             c: new Set(s.c || []),
             co: new Set(s.co || []),
+            f: new Set(s.f || []),
+            s: new Set(s.s || []),
+            nr: new Set(s.nr || []),
           });
         }
       }
@@ -371,7 +389,15 @@ export function flushLiveStats(): void {
     const sets: Record<string, DaySets> = {};
     for (const [day, s] of Array.from(r.sets.entries())) {
       if (day === today || day === yesterday) {
-        sets[day] = { v: Array.from(s.v), vw: Array.from(s.vw), c: Array.from(s.c), co: Array.from(s.co) };
+        sets[day] = {
+          v: Array.from(s.v),
+          vw: Array.from(s.vw),
+          c: Array.from(s.c),
+          co: Array.from(s.co),
+          f: Array.from(s.f),
+          s: Array.from(s.s),
+          nr: Array.from(s.nr),
+        };
       } else {
         r.sets.delete(day);
       }
@@ -440,7 +466,7 @@ function daySet(key: string = trDayKey()) {
   const r = rt();
   let s = r.sets.get(key);
   if (!s) {
-    s = { v: new Set(), vw: new Set(), c: new Set(), co: new Set() };
+    s = { v: new Set(), vw: new Set(), c: new Set(), co: new Set(), f: new Set(), s: new Set(), nr: new Set() };
     r.sets.set(key, s);
   }
   return s;
@@ -556,9 +582,13 @@ export function ingestEvents(rawVisitorId: any, rawEvents: any, ctx: TrackContex
         inc(d.landings, p.split('?')[0]);
         capMap(d.landings, 60);
         capMap(d.sources, 40);
-        const fs0 = num(ev.fs);
-        if (fs0 && trDayKey(fs0) !== today) d.returning_visitors++;
-        else d.new_visitors++;
+        // Yeni / geri dönen: ziyaretçi başına günde bir kez sayılır (her oturumda değil)
+        if (!ds.nr.has(vId)) {
+          ds.nr.add(vId);
+          const fs0 = num(ev.fs);
+          if (fs0 && trDayKey(fs0) !== today) d.returning_visitors++;
+          else d.new_visitors++;
+        }
       }
     } else if (t === 'hb') {
       if (ev.p) visitor.path = clip(ev.p, 120);
@@ -585,6 +615,30 @@ export function ingestEvents(rawVisitorId: any, rawEvents: any, ctx: TrackContex
         ds.co.add(vId);
         d.checkout_sessions++;
       }
+    } else if (t === 'cof') {
+      // Ödeme formu eksiksiz dolduruldu
+      if (!ds.f.has(vId)) {
+        ds.f.add(vId);
+        d.form_sessions = (d.form_sessions || 0) + 1;
+      }
+    } else if (t === 'cos') {
+      // "Siparişi Tamamla"ya basıldı
+      if (!ds.s.has(vId)) {
+        ds.s.add(vId);
+        d.submit_sessions = (d.submit_sessions || 0) + 1;
+        const pm = clip(ev.pm, 30).replace(/[^a-z_]/g, '') || 'bilinmiyor';
+        if (!d.submit_methods) d.submit_methods = {};
+        inc(d.submit_methods, pm);
+        capMap(d.submit_methods, 10);
+      }
+    } else if (t === 'coe') {
+      // Sipariş verilirken çıkan hata veya eksik alan uyarısı (sipariş numaraları gizlenir)
+      const m = clip(ev.m, 90).replace(/#?\d{3,}/g, '#').trim();
+      if (!m) continue;
+      d.submit_errors = (d.submit_errors || 0) + 1;
+      if (!d.error_reasons) d.error_reasons = {};
+      inc(d.error_reasons, m);
+      capMap(d.error_reasons, 60);
     } else if (t === 'city') {
       const city = normalizeCity(ev.c);
       if (!city) continue;
@@ -1049,10 +1103,11 @@ export function buildLiveReport(params: { range: 'today' | 'yesterday' | '7d' | 
       'visitors', 'new_visitors', 'returning_visitors', 'pageviews', 'product_views', 'viewers',
       'cart_sessions', 'checkout_sessions', 'add_events', 'contacts', 'reminders_sent',
       'recovered_orders', 'recovered_revenue', 'tracked_orders',
+      'form_sessions', 'submit_sessions', 'submit_errors',
     ] as const) {
       (agg as any)[f] += (d as any)[f] || 0;
     }
-    for (const f of ['views_by', 'adds_by', 'removes_by', 'cart_cities', 'sources', 'devices', 'searches', 'zero_searches', 'landings'] as const) {
+    for (const f of ['views_by', 'adds_by', 'removes_by', 'cart_cities', 'sources', 'devices', 'searches', 'zero_searches', 'landings', 'error_reasons', 'submit_methods'] as const) {
       sumMaps((agg as any)[f], (d as any)[f]);
     }
     d.hours.forEach((h, i) => (agg.hours[i] += h));
@@ -1064,6 +1119,32 @@ export function buildLiveReport(params: { range: 'today' | 'yesterday' | '7d' | 
     (o) => o.created_at && rangeSet.has(trDayKey(new Date(o.created_at).getTime())) && !isCancelled(o.status)
   );
   const orderRevenue = r2(rangeOrders.reduce((a, o) => a + num(o.grand_total), 0));
+
+  // Ödeme yöntemine göre sonuç (kart ödemesinde başarısız / yarım kalanlar dahil)
+  const PM_LABELS: Record<string, string> = {
+    paytr: 'Kredi / Banka Kartı',
+    bank_transfer: 'Havale / EFT',
+    cash_on_delivery: 'Kapıda Nakit',
+    card_on_delivery: 'Kapıda Kredi Kartı',
+  };
+  const pmStats: Record<string, { method: string; label: string; created: number; completed: number; failed: number; pending: number; cancelled: number }> = {};
+  const cardFailReasons: Record<string, number> = {};
+  for (const o of params.orders) {
+    if (!o.created_at || !rangeSet.has(trDayKey(new Date(o.created_at).getTime()))) continue;
+    const pm = String(o.payment_method || 'bilinmiyor');
+    const row = (pmStats[pm] ||= { method: pm, label: PM_LABELS[pm] || pm, created: 0, completed: 0, failed: 0, pending: 0, cancelled: 0 });
+    row.created++;
+    if (pm === 'paytr') {
+      if (o.payment_status === 'paid') row.completed++;
+      else if (Number(o.abandoned_card) === 1) {
+        row.failed++;
+        inc(cardFailReasons, o.card_fail_reason || 'Sonuç bilinmiyor');
+      } else if (Number(o.awaiting_payment) === 1) row.pending++;
+      else if (isCancelled(o.status)) row.cancelled++;
+      else row.completed++;
+    } else if (isCancelled(o.status)) row.cancelled++;
+    else row.completed++;
+  }
   const orderCities: Record<string, number> = {};
   for (const o of rangeOrders) {
     const city = provinceFromAddress(o.shipping_address) || provinceFromAddress(o.billing_address);
@@ -1187,8 +1268,17 @@ export function buildLiveReport(params: { range: 'today' | 'yesterday' | '7d' | 
       { label: 'Ürün inceledi', value: agg.viewers },
       { label: 'Sepete ekledi', value: agg.cart_sessions },
       { label: 'Ödeme sayfasına geldi', value: agg.checkout_sessions },
+      { label: 'Formu eksiksiz doldurdu', value: agg.form_sessions || 0 },
+      { label: '"Siparişi Tamamla"ya bastı', value: agg.submit_sessions || 0 },
       { label: 'Sipariş verdi', value: rangeOrders.length },
     ],
+    checkout_detail: {
+      submit_errors: agg.submit_errors || 0,
+      error_reasons: topList(agg.error_reasons || {}, 10),
+      submit_methods: topList(agg.submit_methods || {}, 6).map((x) => ({ ...x, label: PM_LABELS[x.key] || x.key })),
+      payment_methods: Object.values(pmStats).sort((a, b) => b.created - a.created),
+      card_fail_reasons: topList(cardFailReasons, 8),
+    },
     top_viewed: topViewed,
     top_added: topAdded,
     top_removed: topRemoved,
