@@ -226,6 +226,20 @@ export const Footer: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {/* Ajans bilgisi */}
+      <div className="max-w-7xl mx-auto px-4 pt-4 mt-4 border-t border-slate-900 text-center text-[11px] text-slate-500 leading-relaxed">
+        Web sitesi tasarımı, SEO çalışmaları ve sosyal medya reklam yönetimi{' '}
+        <a
+          href="https://mesarajans.com/"
+          target="_blank"
+          rel="noopener"
+          className="font-semibold text-slate-300 hover:text-white underline-offset-2 hover:underline transition"
+        >
+          Mesar Ajans
+        </a>{' '}
+        tarafından yürütülmektedir.
+      </div>
     </footer>
   );
 };
