@@ -1,5 +1,6 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { findProductByLegacySlug } from '@/lib/utils/slug';
 import type { Metadata } from 'next';
 import { dbRepo } from '@/lib/db/repo';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
@@ -45,6 +46,11 @@ export default function ProductPage({ params }: ProductPageProps) {
   const product = db.products?.find((p: any) => p.slug === params.slug && p.is_active === 1);
 
   if (!product) {
+    // Eski veya "%100 …" ile bozulmuş adresler: aynı ürünü bulup kalıcı olarak doğru adrese yönlendir
+    const match = findProductByLegacySlug((db.products || []).filter((p: any) => p.is_active === 1), params.slug);
+    if (match && match.slug && match.slug !== params.slug) {
+      permanentRedirect(`/urun/${encodeURIComponent(match.slug)}`);
+    }
     notFound();
   }
 

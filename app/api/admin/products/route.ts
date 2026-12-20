@@ -2,6 +2,7 @@ import { requireAdmin } from '@/lib/auth/adminGuard';
 import { NextResponse } from 'next/server';
 import { dbRepo } from '@/lib/db/repo';
 import { logAuditAction } from '@/lib/services/auditLogger';
+import { cleanSlug } from '@/lib/utils/slug';
 import { normalizeYoutubeUrl } from '@/lib/utils/youtube';
 
 export const dynamic = 'force-dynamic';
@@ -112,18 +113,8 @@ export async function POST(req: Request) {
 
     const cleanSku = body.sku.trim().toUpperCase();
     const productId = body.id || `prod-${Date.now()}`;
-    const slug =
-      body.slug ||
-      body.name
-        .toLowerCase()
-        .replace(/ğ/g, 'g')
-        .replace(/ü/g, 'u')
-        .replace(/ş/g, 's')
-        .replace(/ı/g, 'i')
-        .replace(/ö/g, 'o')
-        .replace(/ç/g, 'c')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '');
+    // Adres yalnızca a-z, 0-9 ve "-" içerir ("%100 Pamuk" → "100-pamuk")
+    const slug = cleanSlug(body.slug || body.name) || productId;
 
     const basePrice = parseFloat(body.base_price) || 0;
     const discountPrice = body.discount_price ? parseFloat(body.discount_price) : null;
@@ -299,7 +290,7 @@ export async function PUT(req: Request) {
       sku: body.sku ? body.sku.trim().toUpperCase() : oldProduct.sku,
       barcode: body.barcode !== undefined ? body.barcode : oldProduct.barcode,
       name: body.name ? body.name.trim() : oldProduct.name,
-      slug: body.slug || oldProduct.slug,
+      slug: (body.slug && cleanSlug(body.slug)) || oldProduct.slug,
       short_description: body.short_description !== undefined ? body.short_description : oldProduct.short_description,
       description: body.description !== undefined ? body.description : oldProduct.description,
       technical_specs: body.technical_specs || oldProduct.technical_specs,

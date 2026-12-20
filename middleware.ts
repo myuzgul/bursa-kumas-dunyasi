@@ -136,6 +136,11 @@ export async function middleware(req: NextRequest) {
     return redirect(req, '/kategori/tum-kumaslar', searchParams);
   }
 
+  // Eski mağaza sayfalaması: /shop/page/5/ → tüm kumaşlar (sayfa düzeni değiştiği için ilk sayfaya)
+  if (lower.startsWith('/shop/') || lower.startsWith('/magaza/')) {
+    return redirect(req, '/kategori/tum-kumaslar', searchParams);
+  }
+
   // 3. Sabit sayfalar
   const mapped = PAGE_MAP[lower];
   if (mapped) return redirect(req, mapped, searchParams);
