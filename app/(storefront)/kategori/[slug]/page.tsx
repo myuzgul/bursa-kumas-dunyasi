@@ -8,6 +8,7 @@ import { ProductCard } from '@/components/storefront/ProductCard';
 import { CategoryFilterSidebar } from '@/components/storefront/CategoryFilterSidebar';
 import { CategorySortSelect } from '@/components/storefront/CategorySortSelect';
 import { getBreadcrumbSchema } from '@/lib/utils/seo';
+import { getCategoryGuide } from '@/lib/content/categoryGuides';
 import { ChevronRight } from 'lucide-react';
 
 interface CategoryPageProps {
@@ -74,13 +75,14 @@ export function generateMetadata({ params }: CategoryPageProps): Metadata {
   const db: any = dbRepo.readCatalog();
   const cat = (db.categories || []).find((c: any) => c.slug === slug);
   const name = cat?.name || slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const description = String(cat?.meta_description || cat?.description || `${name} metre bazında en uygun fiyatlarla Bursa Kumaş Dünyası'nda.`)
+  const guide = getCategoryGuide(cat?.slug || slug);
+  const description = String(cat?.meta_description || guide?.meta || cat?.description || `${name} metre bazında en uygun fiyatlarla Bursa Kumaş Dünyası'nda.`)
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .substring(0, 160);
   return {
-    title: cat?.meta_title ? String(cat.meta_title).replace(/\s*[-|]\s*Bursa Kumaş Dünyası\s*$/i, '') : `${name} - Metre Fiyatları`,
+    title: cat?.meta_title ? String(cat.meta_title).replace(/\s*[-|]\s*Bursa Kumaş Dünyası\s*$/i, '') : (guide?.title || `${name} - Metre Fiyatları`),
     description,
     alternates: { canonical: `/kategori/${slug}` },
   };
@@ -283,6 +285,21 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
 
   const breadcrumbSchema = getBreadcrumbSchema(breadcrumbs);
 
+  // Kategori rehberi (tanıtım + sık sorulan sorular): yalnızca ilk sayfada, filtre/arama yokken
+  const guide = getCategoryGuide(currentCategory.slug);
+  const showGuide = !!guide && pageNum === 1 && !searchQuery && !minPrice && !maxPrice;
+  const faqSchema = showGuide && guide
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: guide.faq.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      }
+    : null;
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
       {/* Schema.org Breadcrumbs */}
@@ -395,6 +412,31 @@ export default function CategoryPage({ params, searchParams }: CategoryPageProps
           )}
         </main>
       </div>
+
+      {/* Kategori rehberi: tanıtım ve sık sorulan sorular */}
+      {showGuide && guide && (
+        <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-sm text-slate-600 leading-relaxed space-y-4">
+          {faqSchema && (
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+          )}
+          <h2 className="text-lg sm:text-xl font-black text-slate-900">{guide.heading}</h2>
+          {guide.intro.map((t, i) => (
+            <p key={i}>{t}</p>
+          ))}
+          <h3 className="text-base font-black text-slate-900 pt-2">Sık Sorulan Sorular</h3>
+          <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl">
+            {guide.faq.map((f, i) => (
+              <details key={i} className="group px-4 py-3" open={i === 0}>
+                <summary className="cursor-pointer list-none font-bold text-slate-800 flex items-center justify-between gap-3">
+                  <span>{f.q}</span>
+                  <span className="text-blue-900 text-lg leading-none group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p className="mt-2 text-slate-600">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

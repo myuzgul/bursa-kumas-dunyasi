@@ -40,7 +40,7 @@ export function generateMetadata(): Metadata {
 
 // Ana sayfa alt tanıtım bölümündeki kategori linkleri
 const INTRO_LINKS: Array<{ href: string; label: string }> = [
-  { href: '/kategori/viskon-kumaslar', label: 'Viskon Kumaş' },
+  { href: '/kategori/ithal-viskon', label: 'Viskon Kumaş' },
   { href: '/kategori/keten', label: 'Keten Kumaş' },
   { href: '/kategori/modal', label: 'Modal Cupra' },
   { href: '/kategori/krep-kumaslar', label: 'Krep Kumaş' },
