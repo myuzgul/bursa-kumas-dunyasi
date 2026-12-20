@@ -85,6 +85,19 @@ const ACCOUNT_ALIASES: Record<string, string> = {
   'hesap-detaylari': 'profil',
 };
 
+/**
+ * Adı "%100 …" ile başlayan ürünler: eski sitede adres "0-pamuk-x" olarak, bir dönem "%100-pamuk-x" olarak
+ * oluşmuştu; yeni adres "100-pamuk-x". (Gerçek bir ürün adresi "0-" ile başlamaz.)
+ */
+function fixPercentSlug(slug: string) {
+  let s = slug;
+  try { s = decodeURIComponent(slug); } catch {}
+  s = s.replace(/^[\u0000-\u001f]/, '').replace(/^%+/, '');
+  if (/^0-/.test(s)) return `100-${s.slice(2)}`;
+  if (s !== slug && /^100-/.test(s)) return s;
+  return slug;
+}
+
 function redirect(req: NextRequest, pathname: string, params?: URLSearchParams) {
   const url = req.nextUrl.clone();
   url.pathname = pathname;
@@ -120,7 +133,14 @@ export async function middleware(req: NextRequest) {
       if (k === 'attribute_pa_renk') params.set('renk', v);
       else if (!k.startsWith('attribute_pa_')) params.set(k, v);
     });
-    return redirect(req, `/urun/${slug}`, params);
+    return redirect(req, `/urun/${fixPercentSlug(slug)}`, params);
+  }
+
+  // "%100 …" ürünlerinin eski / bozuk adresleri: /urun/0-pamuk-x veya /urun/%100-pamuk-x → /urun/100-pamuk-x
+  if (lower.startsWith('/urun/')) {
+    const slug = path.split('/')[2] || '';
+    const fixed = fixPercentSlug(slug);
+    if (fixed !== slug) return redirect(req, `/urun/${fixed}`, searchParams);
   }
 
   // 2. Eski kategori adresi: /product-category/ust/alt/ → /kategori/alt
