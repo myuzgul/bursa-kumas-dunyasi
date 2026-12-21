@@ -29,6 +29,8 @@ const changes = [];
 for (const p of products) {
   if (!p.slug) continue;
   let next = cleanSlug(p.slug);
+  // Eski siteden "0-pamuk-x" olarak gelen "%100 …" ürünleri → "100-pamuk-x"
+  if (/^0-/.test(next) && /^\s*%\s*100/.test(String(p.name || ''))) next = `100-${next.slice(2)}`;
   if (!next || next === p.slug) continue;
   if (used.has(next)) { let i = 2; while (used.has(`${next}-${i}`)) i++; next = `${next}-${i}`; }
   used.delete(p.slug); used.add(next);

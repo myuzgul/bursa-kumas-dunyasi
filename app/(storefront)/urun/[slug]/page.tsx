@@ -64,7 +64,8 @@ export default function ProductPage({ params }: ProductPageProps) {
   if (!product) {
     // Eski veya "%100 …" ile bozulmuş adresler: aynı ürünü bulup kalıcı olarak doğru adrese yönlendir
     const match = findProductByLegacySlug((db.products || []).filter((p: any) => p.is_active === 1), params.slug);
-    if (match && match.slug && match.slug !== params.slug) {
+    // "0-" ile başlayan adresler yönlendirme katmanında "100-"e çevrildiği için oraya geri yönlendirilmez (döngü olmasın)
+    if (match && match.slug && match.slug !== params.slug && !/^0-/.test(match.slug)) {
       permanentRedirect(`/urun/${encodeURIComponent(match.slug)}`);
     }
     notFound();
