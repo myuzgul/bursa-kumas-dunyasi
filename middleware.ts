@@ -124,6 +124,13 @@ export async function middleware(req: NextRequest) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const lower = path.toLowerCase();
 
+  // Fatura entegrasyonu (Park Bulut / Ticari Bulut) sipariş XML adresi: /TicariBulut, /ticaribulut, /ParkBulut → /parkbulut
+  if ((lower === '/ticaribulut' || lower === '/parkbulut') && path !== '/parkbulut') {
+    const url = req.nextUrl.clone();
+    url.pathname = '/parkbulut';
+    return NextResponse.rewrite(url);
+  }
+
   // 1. Eski ürün adresi: /product/<slug>/  (renk seçimi ?attribute_pa_renk=13-pudra → ?renk=13-pudra)
   if (lower.startsWith('/product/')) {
     const slug = path.split('/')[2] || '';
