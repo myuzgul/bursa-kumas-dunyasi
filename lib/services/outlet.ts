@@ -188,6 +188,25 @@ export function toPublicOffer(db: DatabaseData, offer: OutletOffer) {
   };
 }
 
+/** Kalıcı gösterim sayacı (rezervasyon kayıtları 3 günde temizlendiği için ayrı tutulur) */
+function viewsMap(db: DatabaseData): Record<string, number> {
+  const d = db as any;
+  if (!d.outlet_offer_views || typeof d.outlet_offer_views !== 'object') d.outlet_offer_views = {};
+  return d.outlet_offer_views;
+}
+
+export function getOfferViews(db: DatabaseData, offerId: string): number {
+  const stored = Number(((db as any).outlet_offer_views || {})[offerId]) || 0;
+  const recent = ensureCollections(db).outlet_reservations.filter((r: any) => r.offer_id === offerId).length;
+  return Math.max(stored, recent);
+}
+
+/** Çok gösterilip satmayan parça: en az 20 gösterim ve her 20 gösterimde 1 satıştan az */
+export const OUTLET_ALARM_MIN_VIEWS = 20;
+export function isOfferAlarm(views: number, soldCount: number): boolean {
+  return views >= OUTLET_ALARM_MIN_VIEWS && soldCount * OUTLET_ALARM_MIN_VIEWS < views;
+}
+
 function newReservationId() {
   return `ores-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
 }
@@ -247,16 +266,24 @@ export function requestOutletOffer(params: {
 
   const declined = new Set((params.declinedOfferIds || []).map(String));
   const cartSubtotal = toNum(params.cartSubtotal);
-  if (cartSubtotal <= 0 || cartSubtotal < settings.min_cart_total) {
+  // Minimum sepet tutarı uygulanmaz: sepeti dolu her müşteriye bir parça gösterilir
+  if (cartSubtotal <= 0) {
     return finish({ offer: null, reservation: null, settings });
   }
 
+  // Parçalar sırayla döner: başka müşteriye ayrılmamış parçalar arasından en az gösterilen seçilir.
+  // Eşitlikte paneldeki sıra numarası, sonra eklenme tarihi geçerlidir.
+  const views = viewsMap(db);
   const candidates = offers
     .filter((o) => !declined.has(o.id))
     .filter((o) => isOfferInWindow(o, now))
-    .filter((o) => cartSubtotal >= o.min_cart_total)
     .filter((o) => getOfferAvailability(db, o, now) > 0)
-    .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+    .sort(
+      (a, b) =>
+        (Number(views[a.id]) || 0) - (Number(views[b.id]) || 0) ||
+        a.sort_order - b.sort_order ||
+        a.created_at.localeCompare(b.created_at)
+    );
 
   const offer = candidates[0];
   if (!offer) return finish({ offer: null, reservation: null, settings });
@@ -270,6 +297,7 @@ export function requestOutletOffer(params: {
     expires_at: new Date(now + settings.hold_minutes * 60 * 1000).toISOString(),
   };
   db.outlet_reservations.push(reservation);
+  views[offer.id] = (Number(views[offer.id]) || 0) + 1;
   changed = true;
 
   return finish({ offer: toPublicOffer(db, offer), reservation: publicReservation(reservation), settings });

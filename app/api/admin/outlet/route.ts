@@ -9,6 +9,8 @@ import {
   getOfferAvailability,
   isOfferInWindow,
   toPublicOffer,
+  getOfferViews,
+  isOfferAlarm,
 } from '@/lib/services/outlet';
 
 export const dynamic = 'force-dynamic';
@@ -89,7 +91,8 @@ export async function GET(req: Request) {
       live_holds: live.length,
       in_window: isOfferInWindow(o, now),
       sold_out_at: raw.sold_out_at || null,
-      views: db.outlet_reservations.filter((r: any) => r.offer_id === o.id).length,
+      views: getOfferViews(db, o.id),
+      alarm: isOfferAlarm(getOfferViews(db, o.id), o.sold_count) && o.sold_count < o.quantity,
       accepted_total: db.outlet_reservations.filter((r: any) => r.offer_id === o.id && (r.accepted_at || r.status === 'converted')).length,
     };
   });

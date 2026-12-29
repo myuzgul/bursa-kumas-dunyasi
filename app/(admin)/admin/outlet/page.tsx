@@ -388,6 +388,14 @@ export default function AdminOutletPage() {
                         <span className="inline-flex items-center gap-1"><Eye className="w-3 h-3" />{o.views}</span>
                         <span className="mx-1 text-slate-300">/</span>
                         <span className="inline-flex items-center gap-1"><ShoppingBag className="w-3 h-3" />{o.accepted_total}</span>
+                        {o.alarm && (
+                          <div
+                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black"
+                            title="Çok kez gösterildi ama satılmadı. Fiyatı düşürmeyi, fotoğrafı veya başlığı değiştirmeyi deneyin."
+                          >
+                            ⚠ ALARM: gösteriliyor, satmıyor
+                          </div>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${st.cls}`}>{st.label}</span>
@@ -455,10 +463,6 @@ export default function AdminOutletPage() {
                 <FieldLabel hint="Ekledikten sonra ödeme için">Ödeme Süresi (dk)</FieldLabel>
                 <input type="number" min="5" max="120" value={settingsForm.accepted_hold_minutes} onChange={(e) => setSettingsForm({ ...settingsForm, accepted_hold_minutes: e.target.value })} className={inputCls} />
               </div>
-            </div>
-            <div>
-              <FieldLabel hint="Bu tutarın altındaki sepetlerde teklif gösterilmez">Minimum Sepet Tutarı (TL)</FieldLabel>
-              <input type="number" min="0" value={settingsForm.min_cart_total} onChange={(e) => setSettingsForm({ ...settingsForm, min_cart_total: e.target.value })} className={inputCls} />
             </div>
             <div>
               <FieldLabel>Başlık</FieldLabel>
@@ -595,13 +599,9 @@ export default function AdminOutletPage() {
                     </div>
                   )}
                   <div>
-                    <FieldLabel hint="Küçük önce gösterilir">Sıra</FieldLabel>
+                    <FieldLabel hint="Eşit gösterimde küçük önce">Sıra</FieldLabel>
                     <input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} className={inputCls} />
                   </div>
-                </div>
-                <div>
-                  <FieldLabel hint="Bu tutarın altındaki sepetlerde bu parça gösterilmez">Minimum Sepet Tutarı (TL)</FieldLabel>
-                  <input type="number" min="0" value={form.min_cart_total} onChange={(e) => setForm({ ...form, min_cart_total: e.target.value })} placeholder="Yok" className={inputCls} />
                 </div>
               </Section>
 
