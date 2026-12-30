@@ -13,12 +13,14 @@ export function ProvinceSelect({
   className,
   required,
   id,
+  name = 'address-level1',
 }: {
   value: string;
   onChange: (v: string) => void;
   className?: string;
   required?: boolean;
   id?: string;
+  name?: string;
 }) {
   const canonical = matchProvince(value);
 
@@ -32,6 +34,8 @@ export function ProvinceSelect({
     <select
       id={id}
       required={required}
+      name={name}
+      autoComplete="address-level1"
       value={canonical || ''}
       onChange={(e) => onChange(e.target.value)}
       className={className}

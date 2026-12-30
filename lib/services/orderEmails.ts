@@ -71,7 +71,8 @@ ${itemsTable(items)}${totals}${havale}
     );
     const text = `Sayın ${order.customer_name}, #${no} numaralı siparişiniz alındı. Toplam: ${tl(order.grand_total)}. Ödeme: ${method}. Takip: ${SITE}/siparis-takip`;
 
-    sendEmailNotification({
+    // E-posta isteğe bağlı (kapıda ödeme / havale): adres yoksa müşteriye e-posta gönderilmez
+    if (order.customer_email) sendEmailNotification({
       recipientEmail: order.customer_email,
       recipientName: order.customer_name,
       subject: `Siparişiniz alındı (#${no}) - Bursa Kumaş Dünyası`,
@@ -107,6 +108,7 @@ export function sendOrderShippedEmail(order: any) {
     const no = order.order_number;
     const track = order.tracking_url || '';
     const code = order.tracking_number || order.carrier_tracking_code || '';
+    if (!order.customer_email) return;
     sendEmailNotification({
       recipientEmail: order.customer_email,
       recipientName: order.customer_name,

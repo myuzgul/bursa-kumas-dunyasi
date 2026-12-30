@@ -376,7 +376,7 @@ export default function CustomerAddressesPage() {
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Cep Telefonu (Kargo Teslimi İçin) <span className="text-red-500">*</span>
+                  Telefon (Kargo Teslimi İçin) <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
@@ -384,7 +384,6 @@ export default function CustomerAddressesPage() {
                   name="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
-                  maxLength={11}
                   pattern={PHONE_PATTERN}
                   title={PHONE_TITLE}
                   placeholder="05XXXXXXXXX"

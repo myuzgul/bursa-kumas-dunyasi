@@ -97,15 +97,77 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderCompleted, setIsOrderCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  // Kart ödemesi tamamlanmadıysa müşteriye kapıda ödeme / havale ile tek tıkla tamamlama sunulur
+  const [cardFailed, setCardFailed] = useState(false);
+  const [autoSubmit, setAutoSubmit] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const formRef = React.useRef<HTMLFormElement | null>(null);
+  const DRAFT_KEY = 'bkd_checkout_draft';
 
-  // PayTR'den başarısız ödeme dönüşü: sepet korunur, müşteriye bilgi verilir
+  // PayTR'den başarısız ödeme dönüşü: sepet ve form bilgileri korunur, müşteriye ikinci şans sunulur
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     if (sp.get('error') === 'paytr_failed') {
-      setErrorMessage('Kart ödemesi tamamlanmadı. Sepetiniz duruyor; tekrar deneyebilir veya başka bir ödeme yöntemi seçebilirsiniz.');
+      try {
+        const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+        if (d && Date.now() - Number(d.t || 0) < 3 * 60 * 60 * 1000) {
+          if (d.fullName) setFullName(d.fullName);
+          if (d.phone) setPhone(d.phone);
+          if (d.email) setEmail(d.email);
+          if (d.city) setCity(d.city);
+          if (d.district) setDistrict(d.district);
+          if (d.addressLine) setAddressLine(d.addressLine);
+          if (d.postalCode) setPostalCode(d.postalCode);
+          if (d.orderNotes) setOrderNotes(d.orderNotes);
+          if (d.isCorporate) {
+            setIsCorporate(true);
+            setCompanyName(d.companyName || '');
+            setTaxNumber(d.taxNumber || '');
+            setTaxOffice(d.taxOffice || '');
+          }
+          if (d.billingDifferent) {
+            setBillingDifferent(true);
+            setBillingFullName(d.billingFullName || '');
+            setBillingCity(d.billingCity || '');
+            setBillingDistrict(d.billingDistrict || '');
+            setBillingAddressLine(d.billingAddressLine || '');
+          }
+          if (d.shippingCarrier) setShippingCarrier(d.shippingCarrier);
+        }
+      } catch {}
+      setCardFailed(true);
+      setErrorMessage('Kart ödemesi tamamlanmadı. Bilgileriniz ve sepetiniz duruyor; aşağıdan başka bir ödeme yöntemiyle hemen tamamlayabilirsiniz.');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Kart ödemesine geçmeden önce form bilgilerini sakla (ödeme başarısız dönerse yeniden doldurulur)
+  const saveCheckoutDraft = () => {
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          t: Date.now(),
+          fullName, phone, email, city, district, addressLine, postalCode, orderNotes,
+          isCorporate, companyName, taxNumber, taxOffice,
+          billingDifferent, billingFullName, billingCity, billingDistrict, billingAddressLine,
+          shippingCarrier,
+        })
+      );
+    } catch {}
+  };
+
+  // "Kapıda öde / Havale ile öde" seçilince ödeme yöntemi güncellendikten sonra form gönderilir
+  useEffect(() => {
+    if (!autoSubmit) return;
+    setAutoSubmit(false);
+    const f = formRef.current;
+    if (f) {
+      if (typeof (f as any).requestSubmit === 'function') (f as any).requestSubmit();
+      else f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  }, [autoSubmit, selectedPaymentMethod]);
   const [paytrIframeUrl, setPaytrIframeUrl] = useState<string | null>(null);
 
   // PayTR ödeme çerçevesinin yüksekliğini içeriğe göre ayarlayan resmi betik (iframeResizer)
@@ -205,7 +267,7 @@ export default function CheckoutPage() {
     const ok =
       fullName.trim().length >= 3 &&
       new RegExp(`^${PHONE_PATTERN}$`).test(phone.trim()) &&
-      /\S+@\S+\.\S+/.test(email.trim()) &&
+      (selectedPaymentMethod !== 'paytr' ? !email.trim() || /\S+@\S+\.\S+/.test(email.trim()) : /\S+@\S+\.\S+/.test(email.trim())) &&
       city.trim() &&
       district.trim() &&
       addressLine.trim().length >= 5;
@@ -216,7 +278,7 @@ export default function CheckoutPage() {
       liveTrack({ t: 'cof' });
     }, 1200);
     return () => clearTimeout(t);
-  }, [fullName, phone, email, city, district, addressLine]);
+  }, [fullName, phone, email, city, district, addressLine, selectedPaymentMethod]);
 
   // Satış hunisi: sipariş verirken çıkan hata / eksik alan uyarısı
   const trackCheckoutError = (m: string) => {
@@ -231,6 +293,7 @@ export default function CheckoutPage() {
     const sibLabel = el.closest('div')?.querySelector('label')?.textContent || '';
     const label = (sibLabel || wrapLabel || (el as any).name || 'alan').replace(/\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
     trackCheckoutError(`Eksik/hatalı alan: ${label}`);
+    setSubmitAttempted(true);
     // Tarayıcı geçersiz alan yüzünden gönderimi durdurdu: yine de "Siparişi Tamamla"ya basıldı say
     const now = Date.now();
     if (now - lastInvalidRef.current > 3000) {
@@ -462,6 +525,7 @@ export default function CheckoutPage() {
 
       // Eğer PayTR seçildiyse ve aktifse, PayTR iframe token alıp iframe açalım
       if (selectedPaymentMethod === 'paytr') {
+        saveCheckoutDraft();
         // Hızlı yol: ödeme sayfası sipariş isteğiyle birlikte hazırlandı
         if (data.paytr?.iframeUrl) {
           // Sepet burada BOŞALTILMAZ; müşteri vazgeçerse sepeti durur (ödeme başarılı olunca boşalır)
@@ -511,6 +575,7 @@ export default function CheckoutPage() {
       }
 
       setIsOrderCompleted(true);
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
       clearCart();
       router.push(`/siparis-basarili?order=${data.order.order_number}`);
     } catch (err: any) {
@@ -536,7 +601,8 @@ export default function CheckoutPage() {
             type="button"
             onClick={() => {
               setPaytrIframeUrl(null);
-              setErrorMessage('Kart ödemesi tamamlanmadı. Sepetiniz duruyor; dilerseniz başka bir ödeme yöntemiyle devam edebilirsiniz.');
+              setCardFailed(true);
+              setErrorMessage('Kart ödemesi tamamlanmadı. Bilgileriniz ve sepetiniz duruyor; aşağıdan başka bir ödeme yöntemiyle hemen tamamlayabilirsiniz.');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-900 underline"
@@ -598,6 +664,17 @@ export default function CheckoutPage() {
   }
 
   const isPaytrActive = paymentSettings?.paytr?.is_active === 1;
+
+  // Gönderim denemesinden sonra eksik / hatalı alanların listesi (gönder butonunun üstünde gösterilir)
+  const missingFields: string[] = [];
+  if (fullName.trim().length < 3) missingFields.push('Ad Soyad');
+  if (!new RegExp(`^${PHONE_PATTERN}$`).test(phone.trim())) missingFields.push('Telefon (11 hane, ör. 05321234567)');
+  if (selectedPaymentMethod === 'paytr' ? !/\S+@\S+\.\S+/.test(email.trim()) : email.trim() && !/\S+@\S+\.\S+/.test(email.trim()))
+    missingFields.push(selectedPaymentMethod === 'paytr' ? 'E-posta (kartla ödemede gerekli)' : 'E-posta (hatalı yazılmış)');
+  if (!city) missingFields.push('İl');
+  if (!district.trim()) missingFields.push('İlçe');
+  if (!addressLine.trim()) missingFields.push('Açık adres');
+  if (!agreeTerms) missingFields.push('Sözleşme onayı');
   const isBankActive = paymentSettings?.bank_transfer?.is_active === 1;
   const selectedCarrierObj = carrierOptions?.enabled
     ? carrierOptions.carriers.find((c) => c.key === shippingCarrier) || null
@@ -638,9 +715,78 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmitOrder} onInvalidCapture={handleInvalidField} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <form ref={formRef} onSubmit={handleSubmitOrder} onInvalidCapture={handleInvalidField} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* LEFT COLUMN: Customer & Address & Payment (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
+          {/* Kart ödemesi tamamlanmadı: tek tıkla başka yöntemle tamamla */}
+          {cardFailed && (
+            <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 space-y-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-sm font-black text-amber-900">Kart ödemeniz tamamlanmadı</div>
+                  <div className="text-xs text-amber-900/80">
+                    Bilgileriniz ve sepetiniz duruyor. Siparişinizi aşağıdaki yöntemlerden biriyle tek tıkla tamamlayabilirsiniz.
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {paymentSettings?.cash_on_delivery?.is_active === 1 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setSelectedPaymentMethod('cash_on_delivery');
+                      setAutoSubmit(true);
+                    }}
+                    className="px-3 py-3 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold rounded-xl disabled:opacity-50"
+                  >
+                    Kapıda Nakit Öde
+                  </button>
+                )}
+                {paymentSettings?.card_on_delivery?.is_active === 1 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setSelectedPaymentMethod('card_on_delivery');
+                      setAutoSubmit(true);
+                    }}
+                    className="px-3 py-3 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold rounded-xl disabled:opacity-50"
+                  >
+                    Kapıda Kartla Öde
+                  </button>
+                )}
+                {paymentSettings?.bank_transfer?.is_active === 1 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setSelectedPaymentMethod('bank_transfer');
+                      setAutoSubmit(true);
+                    }}
+                    className="px-3 py-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl disabled:opacity-50"
+                  >
+                    Havale / EFT ile Öde
+                    {Number(paymentSettings?.bank_transfer?.discount_percentage) > 0 && (
+                      <span className="block text-[10px] font-semibold opacity-90">%{paymentSettings?.bank_transfer?.discount_percentage} indirimli</span>
+                    )}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCardFailed(false);
+                  setErrorMessage('');
+                }}
+                className="text-[11px] font-bold text-amber-900 underline"
+              >
+                Kartla tekrar denemek istiyorum
+              </button>
+            </div>
+          )}
+
           {/* Size Özel Outlet Fırsatı (süreli) */}
           <OutletOfferCard
             cartSubtotal={subtotal}
@@ -675,7 +821,7 @@ export default function CheckoutPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Cep Telefonu *
+                  Telefon *
                 </label>
                 <input
                   type="tel"
@@ -683,7 +829,6 @@ export default function CheckoutPage() {
                   name="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
-                  maxLength={11}
                   pattern={PHONE_PATTERN}
                   title={PHONE_TITLE}
                   placeholder="05XXXXXXXXX"
@@ -695,11 +840,12 @@ export default function CheckoutPage() {
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  E-Posta Adresi (Sipariş & Fatura Gönderimi) *
+                  E-Posta Adresi {selectedPaymentMethod === 'paytr' ? '*' : <span className="font-normal text-slate-500">(isteğe bağlı)</span>}
                 </label>
                 <input
                   type="email"
-                  required
+                  required={selectedPaymentMethod === 'paytr'}
+                  placeholder={selectedPaymentMethod === 'paytr' ? 'Kartla ödemede gereklidir' : 'Sipariş ve fatura bilgisi için (isteğe bağlı)'}
                   name="email"
                   autoComplete="email"
                   value={email}
@@ -731,8 +877,11 @@ export default function CheckoutPage() {
                     cityTouchedRef.current = true;
                     setCity(v);
                   }}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800"
+                  className={`w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-800 ${
+                    submitAttempted && !city ? 'border-red-500 ring-2 ring-red-200' : 'border-slate-300'
+                  }`}
                 />
+                {submitAttempted && !city && <div className="text-[11px] text-red-600 font-semibold mt-1">Lütfen listeden ilinizi seçin.</div>}
               </div>
 
               <div>
@@ -1440,6 +1589,15 @@ export default function CheckoutPage() {
                 </span>
               </label>
             </div>
+
+            {submitAttempted && missingFields.length > 0 && (
+              <div className="p-3 bg-red-50 text-red-700 text-xs rounded-xl flex items-start gap-2 border border-red-200">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>
+                  Siparişi tamamlamak için şu bilgileri kontrol edin: <b>{missingFields.join(', ')}</b>
+                </span>
+              </div>
+            )}
 
             {errorMessage && (
               <div className="p-3 bg-red-50 text-red-700 text-xs rounded-xl flex items-center gap-2 border border-red-200">
