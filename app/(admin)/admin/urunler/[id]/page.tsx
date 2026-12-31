@@ -131,17 +131,33 @@ export default function AdminEditProductPage() {
         }
 
         // Set Attributes & Variants
-        if (p.attributes && typeof p.attributes === 'object') {
-          const loadedAttrs = Object.entries(p.attributes).map(([key, vals]: [string, any]) => ({
+        // Varyasyonlar API yanıtında ürünün dışında ("variants") gelir; önceden okunmadığı için
+        // kaydet'e basınca varyasyonlar boş gönderilip siliniyordu.
+        const loadedVariants: any[] = Array.isArray(prodData.variants)
+          ? prodData.variants
+          : Array.isArray(p.variants)
+            ? p.variants
+            : [];
+        let loadedAttrs: Array<{ name: string; values: string[] }> = [];
+        if (p.attributes && typeof p.attributes === 'object' && Object.keys(p.attributes).length > 0) {
+          loadedAttrs = Object.entries(p.attributes).map(([key, vals]: [string, any]) => ({
             name: key,
             values: Array.isArray(vals) ? vals : [vals],
           }));
-          setAttributesList(loadedAttrs);
+        } else if (loadedVariants.length > 0) {
+          // Nitelik listesi kayıtlı değilse varyasyonlardan çıkar
+          const map = new Map<string, string[]>();
+          for (const v of loadedVariants) {
+            for (const [k, val] of Object.entries(v.attributes || {})) {
+              const arr = map.get(k) || [];
+              if (val && !arr.includes(String(val))) arr.push(String(val));
+              map.set(k, arr);
+            }
+          }
+          loadedAttrs = Array.from(map.entries()).map(([name, values]) => ({ name, values }));
         }
-
-        if (p.variants && Array.isArray(p.variants)) {
-          setGeneratedVariants(p.variants);
-        }
+        setAttributesList(loadedAttrs);
+        setGeneratedVariants(loadedVariants);
 
         // History
         if (prodData.priceHistory) setPriceHistory(prodData.priceHistory);

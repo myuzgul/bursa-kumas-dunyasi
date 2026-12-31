@@ -319,7 +319,12 @@ export async function PUT(req: Request) {
     };
 
     // Sync Variants if provided
-    if (Array.isArray(body.variants)) {
+    // Güvenlik: varyasyonlu ürün kaydedilirken boş liste gelirse (ör. sayfa varyasyonları yükleyemediyse)
+    // mevcut varyasyonlar silinmez. Varyasyonlar yalnızca "varyasyon yok" seçilince kaldırılır.
+    const existingVariantCount = (db.product_variants || []).filter((v: any) => v.product_id === body.id).length;
+    const keepExistingVariants =
+      Array.isArray(body.variants) && body.variants.length === 0 && Number(body.has_variants) === 1 && existingVariantCount > 0;
+    if (Array.isArray(body.variants) && !keepExistingVariants) {
       // Remove old variants of this product
       db.product_variants = (db.product_variants || []).filter((v: any) => v.product_id !== body.id);
 
