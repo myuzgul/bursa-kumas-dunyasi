@@ -39,6 +39,16 @@ const cats = new Map((db.categories || []).map((c) => [String(c.id), c.name]));
 const cost = new Map();
 for (const c of db.product_costs || []) if (Number(c.cost_price) > 0) cost.set(String(c.product_id), Number(c.cost_price));
 
+// Canlı istatistikte ürünler stok koduyla (SKU; renkli ürünlerde renk kodu) tutulur → ürüne eşle
+const skuMap = new Map();
+for (const p of db.products || []) if (p.sku) skuMap.set(String(p.sku).toUpperCase(), String(p.id));
+for (const v of db.product_variants || []) if (v.sku && v.product_id) skuMap.set(String(v.sku).toUpperCase(), String(v.product_id));
+const resolve = (k) => {
+  const key = String(k || '');
+  if (products.has(key)) return key;
+  return skuMap.get(key.toUpperCase()) || key;
+};
+
 // Canlı istatistik: ürün görüntüleme ve sepete ekleme
 const views = {}, adds = {};
 let liveVisitors = 0, liveCart = 0, liveCheckout = 0;
@@ -48,8 +58,8 @@ for (const [k, d] of Object.entries(live.days || {})) {
   liveVisitors += Number(d.visitors) || 0;
   liveCart += Number(d.cart_sessions) || 0;
   liveCheckout += Number(d.checkout_sessions) || 0;
-  for (const [p, v] of Object.entries(d.views_by || {})) views[p] = (views[p] || 0) + v;
-  for (const [p, v] of Object.entries(d.adds_by || {})) adds[p] = (adds[p] || 0) + v;
+  for (const [p, v] of Object.entries(d.views_by || {})) { const id = resolve(p); views[id] = (views[id] || 0) + v; }
+  for (const [p, v] of Object.entries(d.adds_by || {})) { const id = resolve(p); adds[id] = (adds[id] || 0) + v; }
   for (const [p, v] of Object.entries(d.devices || {})) devices[p] = (devices[p] || 0) + v;
   for (const [p, v] of Object.entries(d.sources || {})) sources[p] = (sources[p] || 0) + v;
 }
@@ -75,7 +85,7 @@ const rows = Array.from(per.values()).map((r) => {
   const tracked = Number(p.track_stock) === 1 || (p.stock_meter !== null && p.stock_meter !== undefined && Number(p.track_stock) !== 0);
   return {
     pid: r.pid,
-    name: p.name || r.pid,
+    name: p.name || (live.products && live.products[r.pid] && live.products[r.pid].n) || r.pid,
     cat: cats.get(String(p.category_id)) || '',
     slug: p.slug || '',
     active: Number(p.is_active) === 1,
