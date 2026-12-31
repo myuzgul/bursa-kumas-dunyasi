@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, Truck, Tag, Gift, AlertCircle } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ArrowLeft, ShieldCheck, Truck, Tag, Gift, AlertCircle } from 'lucide-react';
 import { useCart } from './CartContext';
 import { formatCurrency } from '@/lib/services/meterEngine';
 import { useCartQuote, fetchCartQuote } from './useCartQuote';
@@ -327,14 +327,6 @@ export const CartDrawer: React.FC = () => {
               {/* Action Buttons */}
               <div className="space-y-2 pt-1">
                 <Link
-                  href="/sepet"
-                  onClick={closeCart}
-                  className="w-full py-2.5 bg-white hover:bg-slate-100 text-blue-900 border border-blue-900 font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Sepete Git</span>
-                </Link>
-                <Link
                   href="/checkout"
                   onClick={closeCart}
                   className="w-full py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-900/10 transition"
@@ -342,6 +334,25 @@ export const CartDrawer: React.FC = () => {
                   <span>Güvenli Ödemeye Geç</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
+                <div className="grid grid-cols-2 gap-2">
+                  {/* Paneli kapatır; müşteri bulunduğu sayfada alışverişe devam eder */}
+                  <button
+                    type="button"
+                    onClick={closeCart}
+                    className="py-2.5 px-2 bg-white hover:bg-blue-50 text-blue-900 border border-blue-900 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>Alışverişe Devam Et</span>
+                  </button>
+                  <Link
+                    href="/sepet"
+                    onClick={closeCart}
+                    className="py-2.5 px-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>Sepete Git</span>
+                  </Link>
+                </div>
 
                 <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
