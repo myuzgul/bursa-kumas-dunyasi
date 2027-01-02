@@ -126,6 +126,66 @@ export function getDashboardStats(): DashboardStats {
   };
 }
 
+export interface HourlyPoint {
+  hour: number;
+  revenue: number;
+  orders: number;
+}
+
+export interface HourlyComparison {
+  /** Türkiye saatiyle şu an (saat, dakika) */
+  nowHour: number;
+  nowMinute: number;
+  today: HourlyPoint[];
+  yesterday: HourlyPoint[];
+  /** Dünün, bugünkü saat ve dakikaya kadar olan kısmı */
+  yesterdaySameTime: { revenue: number; orders: number };
+  generatedAt: string;
+}
+
+/** Bugün ve dün, Türkiye saatine göre saat saat ciro ve sipariş adedi (iptal / iade / ödenmemiş kart hariç) */
+export function getHourlyComparison(nowMs = Date.now()): HourlyComparison {
+  const db: any = dbRepo.readOrderSlices() || dbRepo.read();
+  const HOUR = 3600 * 1000;
+  const { todayStart } = trPeriodStarts(nowMs);
+  const yesterdayStart = todayStart - 24 * HOUR;
+  const elapsed = nowMs - todayStart;
+  const empty = () => Array.from({ length: 24 }, (_, hour) => ({ hour, revenue: 0, orders: 0 }));
+  const today = empty();
+  const yesterday = empty();
+  const same = { revenue: 0, orders: 0 };
+
+  for (const o of db.orders || []) {
+    if (isHiddenCardOrder(o) || isCancelled(o)) continue;
+    const t = new Date(o.created_at).getTime();
+    if (!(t >= yesterdayStart && t <= nowMs)) continue;
+    const amount = Number(o.grand_total || 0);
+    if (t >= todayStart) {
+      const h = Math.min(23, Math.floor((t - todayStart) / HOUR));
+      today[h].revenue += amount;
+      today[h].orders++;
+    } else {
+      const h = Math.min(23, Math.floor((t - yesterdayStart) / HOUR));
+      yesterday[h].revenue += amount;
+      yesterday[h].orders++;
+      if (t - yesterdayStart <= elapsed) {
+        same.revenue += amount;
+        same.orders++;
+      }
+    }
+  }
+  const round = (arr: HourlyPoint[]) => arr.map((p) => ({ ...p, revenue: Number(p.revenue.toFixed(2)) }));
+  const trNow = new Date(nowMs + 3 * HOUR);
+  return {
+    nowHour: trNow.getUTCHours(),
+    nowMinute: trNow.getUTCMinutes(),
+    today: round(today),
+    yesterday: round(yesterday),
+    yesterdaySameTime: { revenue: Number(same.revenue.toFixed(2)), orders: same.orders },
+    generatedAt: new Date(nowMs).toISOString(),
+  };
+}
+
 export function getFabricSalesReport(startDate?: string, endDate?: string): FabricSalesReportItem[] {
   const db = dbRepo.read();
   const products = db.products || [];

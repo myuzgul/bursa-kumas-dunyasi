@@ -2,7 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { dbRepo } from '@/lib/db/repo';
 import { isHiddenCardOrder } from '@/lib/utils/orderFlags';
-import { getDashboardStats } from '@/lib/services/reports';
+import { getDashboardStats, getHourlyComparison } from '@/lib/services/reports';
+import { HourlyComparisonChart } from '@/components/admin/HourlyComparisonChart';
 import { formatCurrency } from '@/lib/services/meterEngine';
 import { 
   TrendingUp, ShoppingCart, Package, Scissors, 
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export default function AdminDashboardPage() {
   const stats = getDashboardStats();
+  const hourly = getHourlyComparison();
   const db: any = dbRepo.readOrderSlices() || dbRepo.read();
   const recentOrders = (db.orders || []).filter((o: any) => !isHiddenCardOrder(o)).slice(0, 5);
 
@@ -117,6 +119,9 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* SAATLİK KARŞILAŞTIRMA: BUGÜN vs DÜN */}
+      <HourlyComparisonChart initial={hourly} />
 
       {/* 3. ORDER STATUS BREAKDOWN BARS */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
